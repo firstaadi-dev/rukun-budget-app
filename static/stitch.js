@@ -47,7 +47,7 @@ $('[data-sort-positions]')?.addEventListener('change', event => {
 });
 function syncWalletPicker(picker) { const select = $('select', picker); const option = select?.selectedOptions[0]; if (!option) return; $('[data-wallet-name]', picker).textContent = option.dataset.name || option.textContent; $('[data-wallet-balance]', picker).textContent = option.dataset.balance || ''; }
 $$('.wallet-picker').forEach(picker => { syncWalletPicker(picker); $('select', picker).addEventListener('change', () => syncWalletPicker(picker)); });
-$$('.date-display').forEach(label => { const input = $('input', label); const update = () => { if (!input.value) return; const [year, month, day] = input.value.split('-').map(Number); $('[data-date-label]', label).textContent = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(year, month - 1, day)); }; input.addEventListener('change', update); update(); });
+$$('.date-display').forEach(label => { const input = $('input', label); const update = () => { if (!input.value) return; const [year, month, day] = input.value.split('-').map(Number); $('[data-date-label]', label).textContent = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(year, month - 1, day)); }; input.addEventListener('click', () => { try { input.showPicker?.(); } catch {} }); input.addEventListener('change', update); update(); });
 const receiptMaxBytes = 2 * 1024 * 1024;
 async function compressReceiptImage(file) {
  // Keep small originals intact; large camera photos are resized and encoded as JPEG.
