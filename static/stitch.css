@@ -194,3 +194,5 @@ progress {appearance:none;width:100%;height:9px;border:0;border-radius:999px;ove
 .expense-form .save-footer .btn{background:var(--entry-primary);border-color:var(--entry-primary);border-radius:12px;min-height:52px;font-size:15px}
 .transaction-entry .main{padding-bottom:calc(156px + env(safe-area-inset-bottom))}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.desktop-add-transaction{display:none}
+@media(min-width:1024px){.desktop-add-transaction{position:fixed;right:max(24px,env(safe-area-inset-right),calc((100vw - 1440px)/2 + 24px));bottom:max(24px,env(safe-area-inset-bottom));z-index:20;display:inline-flex;align-items:center;justify-content:center;width:56px;height:56px;min-height:56px;padding:0;border-radius:50%;box-shadow:0 8px 24px -2px rgb(13 110 110 / 35%)}.desktop-add-transaction .ic{width:28px;height:28px}}

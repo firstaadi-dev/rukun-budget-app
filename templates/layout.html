@@ -66,6 +66,7 @@
 {{end}}
 
 {{if not .NoChrome}}
+{{if and (eq .Nav "transaksi") (not .Back)}}<button type="button" class="btn btn-primary desktop-add-transaction" data-open-dialog="catat-dialog" aria-label="Tambah transaksi" title="Tambah transaksi">{{di "plus"}}</button>{{end}}
 <dialog id="catat-dialog" class="bottom-sheet"><div class="sheet-handle"></div><header class="sec-head"><h5>Catat Transaksi Bersama</h5><button type="button" class="header-button" data-close-dialog aria-label="Tutup">×</button></header><iframe title="Catat transaksi" data-catat-frame></iframe></dialog>
 <dialog id="notifications-dialog" class="bottom-sheet"><div class="sheet-handle"></div><header class="sec-head"><h5>Tagihan &amp; Pengingat</h5><button type="button" class="header-button" data-close-dialog aria-label="Tutup">×</button></header><div class="stack" data-notifications><p class="text-muted">Memuat tagihan…</p></div></dialog>
 <div class="toast" role="status" hidden></div><div class="update-banner" hidden><span>Catatan keluarga baru tersedia.</span><button class="btn btn-secondary" type="button" onclick="location.reload()">Perbarui</button></div>
