@@ -914,7 +914,7 @@ a.seg-opt.on { background: var(--color-accent-100); color: var(--color-accent-70
 .has-back .tabbar { display: none; }
 .has-back .main { padding-bottom: 32px; }
 .tabbar { background: rgb(255 255 255 / 96%); border-radius: 24px 24px 0 0; padding: 8px 12px max(10px, env(safe-area-inset-bottom)); border-top: 1px solid var(--color-divider); box-shadow: 0 -4px 24px rgb(13 110 110 / 6%); }
-.tabbar > a { opacity: 1; color: var(--color-text-muted); font-size: 10px; min-height: 56px; gap: 5px; }
+.tabbar > a { opacity: 1; color: var(--color-text-muted); font-size: 11px; min-height: 56px; gap: 5px; }
 .tabbar > a.on { font-weight: 700; }
 .tabbar a .ic { width: 22px; height: 22px; }
 .catat-menu { position: static; }

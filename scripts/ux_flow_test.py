@@ -72,7 +72,7 @@ with sync_playwright() as p:
     expect(page.locator("[data-saved-transaction]")).to_be_visible()
     assert "jenis=expense" in page.url
     assert not page.evaluate("Object.keys(sessionStorage).some(k => k.startsWith('rukun-draft:') && k.endsWith(':0'))")
-    page.locator("[data-saved-transaction] a").click()
+    page.get_by_role("link", name="Lihat transaksi", exact=True).click()
     expect(page.locator(".detail-note")).to_contain_text("Audit modal")
     detail_path = page.url.removeprefix(base)
     page.get_by_role("link", name="Edit Transaksi", exact=True).click()
@@ -85,6 +85,18 @@ with sync_playwright() as p:
     page.get_by_role("button", name="Simpan Transaksi", exact=True).click()
     expect(page.locator(".detail-note")).to_contain_text("Audit edit")
     print("PASS: validation stays in modal, successful save returns to filtered list, edit category round trip")
+
+    go("/transaksi/baru?jenis=transfer")
+    target = page.locator('#ke_dompet').input_value()
+    go('/transaksi/baru?jenis=transfer&ke=' + target + '&nominal=10')
+    page.locator('#nominal_keluar').fill('80')
+    page.locator('#catatan').fill('Pembayaran diubah')
+    page.reload()
+    expect(page.locator('#nominal_keluar')).to_have_value('80')
+    expect(page.locator('#catatan')).to_have_value('Pembayaran diubah')
+    page.get_by_role('button',name='Mulai baru',exact=True).click()
+    expect(page.locator('#nominal_keluar')).to_have_value('10')
+    print('PASS: preset payment draft survives reload; reset restores the original payment')
 
     go("/transaksi/baru?jenis=transfer")
     expect(page.locator("#dompet option:checked")).to_contain_text("Utama")
@@ -137,7 +149,7 @@ with sync_playwright() as p:
       input.form.requestSubmit();
     }""")
     expect(page.locator("[data-saved-transaction]")).to_be_visible(timeout=15000)
-    page.locator("[data-saved-transaction] a").click()
+    page.get_by_role("link", name="Lihat transaksi", exact=True).click()
     receipt = page.get_by_role("link",name="Lihat Struk Belanja",exact=True)
     expect(receipt).to_be_visible()
     response = context.request.get(base + receipt.get_attribute("href"))
@@ -164,6 +176,35 @@ with sync_playwright() as p:
     page.get_by_role("button",name="Simpan Penjualan",exact=True).click()
     expect(page.locator(".investment-detail")).to_contain_text("0,12345555")
     print("PASS: fractional investment buy / manual price / sell retains all supported decimal places")
+
+    go('/subscription/baru')
+    page.locator('#nama').fill('Langganan Audit')
+    expect(page.locator('#dompet option:checked')).to_contain_text('Utama')
+    page.locator('#nominal').fill('1')
+    page.get_by_role('button',name='Simpan',exact=True).click()
+    card=page.locator('.subscription-item').filter(has_text='Langganan Audit')
+    with page.expect_request(lambda request: request.method == 'POST' and request.url.endswith('/bayar')):
+        card.locator('form[action$="/bayar"]').evaluate("""form => {
+          window.confirm = () => true;
+          window.auditPaymentPosts = 0;
+          form.addEventListener('submit', e => {if(!e.defaultPrevented) window.auditPaymentPosts++;});
+          form.requestSubmit();form.requestSubmit();
+          if(window.auditPaymentPosts!==1) throw Error('payment submitted twice');
+        }""")
+    page.wait_for_load_state('networkidle')
+    print('PASS: quick subscription payment allows only one active submission')
+    card=page.locator('.subscription-item').filter(has_text='Langganan Audit')
+    due=card.locator('.subscription-date b').inner_text()
+    card.locator("summary").click()
+    card.get_by_role("link",name="Ubah Langganan",exact=True).click()
+    page.locator('#nominal').fill('99999999')
+    page.get_by_role('button',name='Simpan',exact=True).click()
+    page.once('dialog',lambda dialog:dialog.accept())
+    page.get_by_role('button',name='Catat pembayaran Langganan Audit',exact=True).click()
+    expect(page.locator('[role="alert"]')).to_contain_text('tidak cukup')
+    expect(page.locator('.subscription-item').filter(has_text='Langganan Audit').locator('.subscription-date b')).to_have_text(due)
+    print('PASS: insufficient subscription funds keeps the list and due date intact')
+
 
     # Keyboard access and large text must preserve the entry layout.
     go("/transaksi/baru")

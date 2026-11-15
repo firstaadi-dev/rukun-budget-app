@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -246,6 +247,36 @@ func TestTransactionFormsAndWalletlessDebtEdits(t *testing.T) {
 			t.Fatalf("saved transfer: %+v, %v", transfers, err)
 		}
 	})
+	t.Run("historical_transfer_rate", func(t *testing.T) {
+		originalID, err := s.CreateTx(ctx, f.ID, Tx{Kind: "transfer", Date: s.today(), WalletID: fromID, ToWalletID: toID, AmountMinor: 50_000, AmountInMino: 3}, u.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer s.DeleteTx(ctx, f.ID, originalID)
+		id, err := s.CreateTx(ctx, f.ID, Tx{Kind: "transfer", Date: s.today(), WalletID: fromID, ToWalletID: toID, AmountMinor: 30_000, AmountInMino: 3}, u.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer s.DeleteTx(ctx, f.ID, id)
+		w := httptest.NewRecorder()
+		app.txForm(w, request(http.MethodGet, "/transaksi/1/ubah", originalID, nil))
+		if !strings.Contains(w.Body.String(), `value="16.666,67"`) {
+			t.Error("editing a historical transfer must show its own rate, not the latest transfer rate")
+		}
+	})
+
+	t.Run("transfer_error_keeps_wallet_choices", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		values := url.Values{"tanggal": {s.today().Format(formatTanggal)}, "dompet": {strconv.FormatInt(fromID, 10)}, "ke_dompet": {strconv.FormatInt(fromID, 10)}, "nominal_keluar": {"10"}, "nominal_diterima": {"10"}}
+		app.txCreate(w, request(http.MethodPost, "/transaksi/baru?jenis=transfer", 0, values))
+		if w.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("status %d", w.Code)
+		}
+		if got := strings.Count(w.Body.String(), `data-symbol="Rp" selected>Sumber`); got != 2 {
+			t.Fatalf("invalid selections were replaced: %d source options selected", got)
+		}
+	})
+
 	t.Run("category_return", func(t *testing.T) {
 		path := "/kategori/baru?kembali=" + url.QueryEscape("/transaksi/baru?jenis=expense")
 		w := httptest.NewRecorder()
@@ -280,6 +311,102 @@ func TestTransactionFormsAndWalletlessDebtEdits(t *testing.T) {
 			t.Errorf("valid expense rejected: %v", err)
 		}
 	})
+	t.Run("installment_credit_limit", func(t *testing.T) {
+		creditID, err := s.CreateWallet(ctx, f.ID, Wallet{Name: "Kredit Audit", Type: "credit", Currency: "IDR", LimitMinor: 60_000})
+		if err != nil {
+			t.Fatal(err)
+		}
+		values := url.Values{"tanggal": {s.today().Format(formatTanggal)}, "dompet": {strconv.FormatInt(creditID, 10)}, "kategori": {"Belanja"}, "nominal": {"1.200"}, "mode": {"cicil"}, "cicilan": {"3"}}
+		for _, date := range []time.Time{s.today(), s.today().AddDate(0, 1, 0)} {
+			values.Set("tanggal", date.Format(formatTanggal))
+			w := httptest.NewRecorder()
+			app.txCreate(w, request(http.MethodPost, "/transaksi/baru?jenis=expense", 0, values))
+			if w.Code != http.StatusUnprocessableEntity {
+				t.Errorf("full installment price must fit limit: %d", w.Code)
+			}
+			items, err := s.Transactions(ctx, f.ID, TxFilter{WalletID: creditID})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(items) != 0 {
+				t.Fatal("rejected installment changed the ledger")
+			}
+		}
+		values.Set("nominal", "600")
+		values.Set("tanggal", s.today().Format(formatTanggal))
+		w := httptest.NewRecorder()
+		app.txCreate(w, request(http.MethodPost, "/transaksi/baru?jenis=expense", 0, values))
+		if w.Code != http.StatusSeeOther {
+			t.Fatalf("valid installment: %d %s", w.Code, w.Body.String())
+		}
+		items, err := s.Transactions(ctx, f.ID, TxFilter{WalletID: creditID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, item := range items {
+			if item.SeriesSeq == 2 {
+				values.Set("tanggal", s.today().Format(formatTanggal))
+				values.Set("nominal", "200")
+				values.Set("mode", "")
+				w = httptest.NewRecorder()
+				app.txUpdate(w, request(http.MethodPost, "/transaksi/1/ubah", item.ID, values))
+				if w.Code != http.StatusSeeOther {
+					t.Errorf("moving existing installment must not reserve it twice: %d", w.Code)
+				}
+			} else if item.SeriesSeq == 3 {
+				values.Set("tanggal", item.Date.Format(formatTanggal))
+				for _, change := range []struct {
+					amount string
+					status int
+				}{{"201", http.StatusUnprocessableEntity}, {"199", http.StatusSeeOther}} {
+					values.Set("nominal", change.amount)
+					w = httptest.NewRecorder()
+					app.txUpdate(w, request(http.MethodPost, "/transaksi/1/ubah", item.ID, values))
+					if w.Code != change.status {
+						t.Errorf("future installment %s: %d, want %d", change.amount, w.Code, change.status)
+					}
+				}
+			}
+		}
+	})
+
+	t.Run("subscription_payment_checks_balance", func(t *testing.T) {
+		wallet, err := s.Wallet(ctx, f.ID, fromID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before, err := s.Transactions(ctx, f.ID, TxFilter{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, err := s.SaveSubscription(ctx, f.ID, Subscription{Name: "Saldo Audit", WalletID: fromID, Category: "Belanja", AmountMinor: wallet.BalanceMinor + 100, NextDate: pgtype.Date{Time: s.today(), Valid: true}, IntervalMonths: 1, Active: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer s.DeleteSubscription(ctx, f.ID, id)
+		w := httptest.NewRecorder()
+		app.subscriptionPay(w, request(http.MethodPost, "/subscription/1/bayar", id, nil))
+		if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "tidak cukup") {
+			t.Errorf("expected recoverable insufficient funds error: %d", w.Code)
+		}
+		after, err := s.Transactions(ctx, f.ID, TxFilter{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(after) != len(before) {
+			t.Error("failed subscription payment changed the ledger")
+		}
+		items, err := s.Subscriptions(ctx, f.ID, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, v := range items {
+			if v.ID == id && !hari(v.NextDate.Time).Equal(hari(s.today())) {
+				t.Error("failed payment advanced next due date")
+			}
+		}
+	})
+
 	if python := os.Getenv("UX_BROWSER_PYTHON"); python != "" {
 		if _, err := pool.Exec(ctx, `UPDATE users SET email_verified_at=now() WHERE id=$1`, userID); err != nil {
 			t.Fatal(err)

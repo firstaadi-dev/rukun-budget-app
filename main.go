@@ -248,6 +248,7 @@ func (a *App) routes() http.Handler {
 	auth("POST /transaksi/{id}/reaksi", a.react)
 	auth("GET /laporan", a.report)
 	auth("GET /anggaran", a.budgetList)
+	auth("POST /anggaran/periode", a.budgetPeriod)
 	auth("GET /anggaran/evaluasi", a.expenseBudgetStatus)
 
 	auth("GET /dompet", a.walletList)
@@ -285,6 +286,11 @@ func (a *App) routes() http.Handler {
 	auth("GET /hutang/pihak/{id}/bayar", a.payForm)
 	auth("POST /hutang/pihak/{id}/bayar", a.payCreate)
 
+	auth("GET /ruang", a.spaceSelectForm)
+	auth("POST /ruang/pilih", a.selectSpace)
+	auth("GET /tujuan", a.goalPage)
+	auth("POST /tujuan", a.updateGoal)
+	auth("POST /tujuan/alokasi", a.allocateGoal)
 	auth("GET /pengaturan", a.settings)
 	auth("POST /pengaturan/periode", a.updatePeriodStartDay)
 	auth("POST /pengaturan/sandi", a.changePassword)

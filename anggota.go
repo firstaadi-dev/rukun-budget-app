@@ -76,6 +76,10 @@ func (a *App) updatePeriodStartDay(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) rotateFamilyCode(w http.ResponseWriter, r *http.Request) {
+	if userFrom(r.Context()).IsPersonal {
+		a.renderSettings(w, r, "Ruang pribadi tidak memiliki kode undangan.", http.StatusForbidden)
+		return
+	}
 	if !userFrom(r.Context()).Kepala {
 		a.renderSettings(w, r, "Hanya kepala keluarga yang bisa mengganti kode.", http.StatusForbidden)
 		return
@@ -121,7 +125,7 @@ func (a *App) changePassword(w http.ResponseWriter, r *http.Request) {
 	// Sandi diganti biasanya justru karena yang lama diduga bocor. Sesi yang
 	// sudah berjalan tidak ikut mati sendiri kalau tidak dihapus, jadi sandi
 	// baru tanpa langkah ini tidak mengusir siapa pun.
-	if err := a.store.DeleteUserSessions(r.Context(), family(r), u.ID); err != nil {
+	if err := a.store.DeleteAllUserSessions(r.Context(), u.ID); err != nil {
 		a.fail(w, r, err)
 		return
 	}

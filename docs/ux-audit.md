@@ -65,10 +65,38 @@ Tes Go membuat server HTTP sementara dan sesi/data khusus tes, menjalankan brows
 
 ## Sisa perbaikan dan batas
 
-- **P2 konsistensi visual:** beberapa metadata masih 9–10 px dan banyak nilai CSS belum memakai token. Detector source menghasilkan 28 advisori: 25 terkait ukuran/leading dan tiga terkait font/palet/shadow. Sebagian kandidat menunjuk template yang tidak sedang tampil atau ukuran parent; jangan menyamakannya dengan 28 pelanggaran runtime. Prioritas lanjutan: `$impeccable typeset`, lalu `$impeccable polish` dengan isi panjang dan banyak kategori.
+- **Status scan lanjutan:** metadata fungsional 9–10 px sudah dinaikkan menjadi minimal 11 px. Detector source turun dari 28 menjadi 9 advisori dan tidak lagi menandai `undersized-ui-text`. Sisa advisori meliputi lima `tiny-text`, satu leading, dan tiga font/palet/shadow; konteks metadata dan computed style tetap perlu dibedakan dari body text. Penyatuan seluruh nilai CSS menjadi token masih dapat dilakukan sebagai perapian terpisah.
 - Detector juga menyebut font umum, aksen ungu, serta “dark glow”. Tampilan aktual memakai latar terang, warna kategori, dan identitas font yang sudah ada. Temuan tersebut tidak menjadi alasan mengganti desain atau tema.
 - Struk tidak disimpan dalam draf browser. Sesudah reload/navigasi atau validasi server, file harus dipilih kembali; pesan menjelaskan langkah tersebut. Penyimpanan langsung saat kompresi berlangsung sudah diuji.
 - Draf bersifat lokal per tab dan dipisahkan per pengguna/keluarga. Jika penyimpanan browser ditolak, pencatatan tetap berjalan tetapi pemulihan draf tidak tersedia. Ini bukan mode offline untuk menyimpan transaksi ke server.
 - Guard submit melindungi pengiriman berulang pada form yang sama; belum menjadi idempotensi lintas tab atau retry HTTP setelah respons jaringan tidak diketahui.
 - Belum diuji pada iPhone/Android fisik, pembaca layar, pengiriman email Firebase sungguhan, penyedia harga pasar langsung, dan latensi produksi. Alur autentikasi dan sumber harga tetap dicakup tes aplikasi dengan layanan uji.
 - Tidak ada deployment, perubahan data produksi, restrukturisasi CSS menyeluruh, fitur input AI/suara baru, atau dependency runtime baru.
+
+
+## Pemeriksaan lanjutan setelah commit 570025f
+
+Scan diulang terhadap worktree terbaru dengan jalur error, pembayaran cepat, kurs historis, cicilan penuh, dan data bernama panjang. Delapan kelompok tambahan ditangani:
+
+| Prioritas | Bukti masalah | Perbaikan |
+| --- | --- | --- |
+| P1 | Mengirim transfer dengan sumber dan tujuan sama menghasilkan 422 tetapi form mengganti tujuan ke dompet lain. | Pilihan yang ditolak tetap terlihat; default hanya diterapkan saat membuka form yang belum memiliki error. |
+| P1 | Reload pembayaran yang dibuka melalui `ke` dan `nominal` mengembalikan nominal awal, mengabaikan draf yang sudah diubah. | Snapshot mengenali parameter pembayaran asal. Reload memulihkan draf yang cocok, sedangkan pembayaran lain tetap mendapat nominal awalnya sendiri. Reset tetap kembali ke nominal awal. |
+| P1 | Edit transfer lama menampilkan kurs transfer terbaru meski nominal dan biaya berasal dari transfer lama. | Kurs form edit diturunkan dari rasio nominal/biaya transaksi itu sendiri dengan arah kutipan yang sama dengan server. Tombol kurs acuan tetap merupakan pilihan eksplisit. |
+| P1 | Pembelian cicilan kartu melebihi limit lolos bila angsuran pertama masih kecil. Memindahkan angsuran mendatang ke hari ini justru dapat ditolak karena reservasi terhitung dua kali. | Validasi pembelian memakai harga penuh. Edit mengeluarkan kontribusi transaksi lama dari saldo atau reservasi sebelum memasukkan nilai baru. Diuji untuk mulai hari ini/mendatang, pindah tanggal, serta menaikkan/menurunkan angsuran mendatang. |
+| P1 | Pembayaran langganan dengan dana tidak cukup menghasilkan saldo negatif dan memajukan jatuh tempo. | Pembayaran cepat memakai pemeriksaan saldo/limit transaksi biasa. Error muncul di daftar langganan; ledger dan tanggal berikutnya tidak berubah ketika ditolak. |
+| P1 | Guard kirim berulang hanya terpasang pada form `.ledger-form`, sehingga tombol Catat langganan belum terlindungi. | Guard digunakan pada seluruh form POST, tetap menghormati pembatalan konfirmasi serta penundaan kompresi struk. Form langganan baru juga mengikuti dompet utama. |
+| P2 | Metadata pencatat, status, tanggal, dan label kecil 9–10 px sulit dipindai di ponsel. | 82 deklarasi tipografi kecil dinaikkan ke ukuran minimum 11 px yang sudah dipakai aplikasi, beserta font navigasi. Layout diuji dengan nama kategori 40 karakter. |
+| P1 | Dengan data cicilan kartu, tombol Lihat Tagihan putih di atas oranye hanya memiliki kontras 3,14:1. | Teks tombol memakai warna teks gelap aplikasi; Axe ulang pada Beranda di kedua tema lulus. |
+
+### Verifikasi lanjutan
+
+- Tes baru mula-mula gagal untuk tujuan transfer yang diganti, draf pembayaran preset, kurs historis, dua kasus limit cicilan, serta pembayaran langganan yang mengubah ledger/tanggal walau dana tidak cukup. Tes lulus setelah perbaikan.
+- Suite Go dengan database Postgres lokal terpisah, `go vet ./...`, dan tiga tes JavaScript tanggal lulus.
+- Tes browser yang tersimpan diperluas: reload/reset nominal pembayaran preset, default dompet langganan, satu pengiriman pembayaran cepat, serta error dana kurang yang mempertahankan tanggal jatuh tempo. Jalur sebelumnya tetap lulus, termasuk struk, offline, edit kategori, dan investasi pecahan.
+- Axe mencakup 17 rute × 2 tema dengan data cicilan dan kategori panjang. Satu masalah kontras di Beranda ditemukan pada kedua tema; setelah diperbaiki, pemeriksaan ulang keduanya bersih. Tidak ditemukan masalah lain pada 32 kombinasi halaman/tema tersebut.
+- Screenshot aktual 320, 390, dan 1440 px ditinjau; tidak ditemukan overflow horizontal. Teks kategori panjang membungkus dan form tetap dapat digulir. Bukti kerja tersimpan di `/tmp/rukun-ux-rescan-*.png` selama lingkungan lokal masih menyimpannya.
+- Detector source kini menyisakan **9 advisori**, turun dari 28; **19 temuan teks fungsional terlalu kecil sudah hilang**. Ini bukan skor WCAG atau hasil studi pengguna.
+- Server tes ditutup otomatis oleh `httptest`; database audit lokal dihentikan setelah verifikasi. Tidak ada perubahan pada data produksi, dependency runtime, atau skema database.
+
+Batas perangkat fisik, pembaca layar, layanan eksternal sungguhan, draf/struk, dan idempotensi lintas tab/retry jaringan yang dijelaskan di atas tetap berlaku. Perbaikan ini memperketat alur yang diuji, bukan jaminan tidak ada bug pada semua kondisi produksi.

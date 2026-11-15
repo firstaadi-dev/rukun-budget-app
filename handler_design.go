@@ -10,10 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type budgetOverview struct {
@@ -38,7 +36,6 @@ type periodMetrics struct {
 	Partners                          []partnerActivity
 	Daily                             map[string]string
 }
-type savingsGoal struct{ Name, Target, TargetPlain, Date, Collected, Percent string }
 type debtCard struct {
 	PartyView
 	Original, Remaining, Last, Due, Direction, Action string
@@ -129,17 +126,24 @@ func (a *App) designData(r *http.Request, page string, d map[string]any) error {
 			return err
 		}
 		var limit, used int64
+		budgeted := map[string]bool{}
 		for _, c := range cats {
-			limit += c.BudgetMinor
+			if c.BudgetMinor > 0 {
+				limit += c.BudgetMinor
+				budgeted[c.Name] = true
+			}
 		}
 		for _, v := range spend {
-			if v.Kind == "expense" {
+			if v.Kind == "expense" && budgeted[v.Category] {
 				if n, ok := categoryAmount(v, rates, a.base); ok {
 					used += n
 				}
 			}
 		}
-		d["BudgetOverview"] = budgetOverview{Format(limit, a.base), Format(used, a.base), Format(max(0, limit-used), a.base), percentLabel(used, limit), p.Label, limit > 0 && used > limit, max(0, daysUntil(p.To, a.today()))}
+		d["HasBudgetLimits"] = limit > 0
+		if limit > 0 {
+			d["BudgetOverview"] = budgetOverview{Format(limit, a.base), Format(used, a.base), Format(max(0, limit-used), a.base), percentLabel(used, limit), p.Label, limit > 0 && used > limit, max(0, daysUntil(p.To, a.today()))}
+		}
 		rows := budgetRows(cats, spend, rates, a.base)
 		d["BudgetRows"] = rows
 		d["BudgetJSON"] = jsonAttr(rows)
@@ -263,24 +267,7 @@ func (a *App) designData(r *http.Request, page string, d map[string]any) error {
 			d["DebtCounts"] = counts
 		}
 	}
-	if page == "investasi.html" {
-		var name string
-		var target int64
-		var date pgtype.Date
-		err := a.store.db.QueryRow(ctx, `SELECT name,target_minor,target_on FROM savings_goals WHERE family_id=$1`, id).Scan(&name, &target, &date)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return err
-		}
-		if err == nil {
-			summary := d["Summary"].(InvestSummary)
-			n := summary.TotalMinor
-			dateText := ""
-			if date.Valid {
-				dateText = date.Time.Format(formatTanggal)
-			}
-			d["Goal"] = savingsGoal{name, Format(target, a.base), FormatPlain(target, a.base), dateText, Format(n, a.base), percentLabel(n, target)}
-		}
-	}
+
 	return nil
 }
 
@@ -410,7 +397,7 @@ func (a *App) readRecorder(r *http.Request) (int64, error) {
 		id = userFrom(r.Context()).ID
 	}
 	var allowed bool
-	err := a.store.db.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM users WHERE id=$1 AND family_id=$2 AND disabled_at IS NULL)`, id, family(r)).Scan(&allowed)
+	err := a.store.db.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM user_spaces WHERE user_id=$1 AND family_id=$2 AND disabled_at IS NULL)`, id, family(r)).Scan(&allowed)
 	if err != nil || !allowed {
 		return 0, errors.New("Pencatat bukan anggota keluarga aktif.")
 	}
@@ -439,7 +426,7 @@ func (a *App) receipt(w http.ResponseWriter, r *http.Request) {
 func (a *App) avatar(w http.ResponseWriter, r *http.Request) {
 	var b []byte
 	var mime string
-	err := a.store.db.QueryRow(r.Context(), `SELECT avatar,avatar_mime FROM users WHERE id=$1 AND family_id=$2 AND avatar IS NOT NULL`, pathID(r), family(r)).Scan(&b, &mime)
+	err := a.store.db.QueryRow(r.Context(), `SELECT u.avatar,u.avatar_mime FROM users u JOIN user_spaces m ON m.user_id=u.id WHERE u.id=$1 AND m.family_id=$2 AND m.disabled_at IS NULL AND u.avatar IS NOT NULL`, pathID(r), family(r)).Scan(&b, &mime)
 	if err != nil {
 		w.WriteHeader(http.StatusNoContent)
 		return
@@ -455,7 +442,7 @@ func (a *App) updateAvatar(w http.ResponseWriter, r *http.Request) {
 		a.renderSettings(w, r, "Pilih foto JPG, PNG atau WebP maksimal 512 KB.", http.StatusBadRequest)
 		return
 	}
-	_, err = a.store.db.Exec(r.Context(), `UPDATE users SET avatar=$1,avatar_mime=$2 WHERE id=$3 AND family_id=$4`, b, mime, userFrom(r.Context()).ID, family(r))
+	_, err = a.store.db.Exec(r.Context(), `UPDATE users u SET avatar=$1,avatar_mime=$2 WHERE u.id=$3 AND EXISTS(SELECT 1 FROM user_spaces m WHERE m.user_id=u.id AND m.family_id=$4 AND m.disabled_at IS NULL)`, b, mime, userFrom(r.Context()).ID, family(r))
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -488,29 +475,8 @@ func (a *App) react(w http.ResponseWriter, r *http.Request) {
 	}
 	http.Redirect(w, r, fmt.Sprintf("/transaksi/%d", id), http.StatusSeeOther)
 }
-func (a *App) saveGoal(w http.ResponseWriter, r *http.Request) {
-	name := strings.TrimSpace(r.FormValue("nama"))
-	n, err := ParseAmount(r.FormValue("target"), a.base)
-	var date pgtype.Date
-	if raw := r.FormValue("tanggal"); raw != "" {
-		t, e := time.ParseInLocation(formatTanggal, raw, a.loc)
-		if e != nil {
-			http.Error(w, "Tanggal target tidak valid", 422)
-			return
-		}
-		date = pgtype.Date{Time: t, Valid: true}
-	}
-	if size := utf8.RuneCountInString(name); size < 2 || size > 80 || err != nil || n <= 0 {
-		http.Error(w, "Isi nama dan target dana yang valid", 422)
-		return
-	}
-	_, err = a.store.db.Exec(r.Context(), `INSERT INTO savings_goals(family_id,name,target_minor,target_on) VALUES($1,$2,$3,$4) ON CONFLICT(family_id) DO UPDATE SET name=EXCLUDED.name,target_minor=EXCLUDED.target_minor,target_on=EXCLUDED.target_on`, family(r), name, n, date)
-	if err != nil {
-		a.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, "/investasi", http.StatusSeeOther)
-}
+func (a *App) saveGoal(w http.ResponseWriter, r *http.Request) { a.updateGoal(w, r) }
+
 func (a *App) toggleSubscription(w http.ResponseWriter, r *http.Request) {
 	res, err := a.store.db.Exec(r.Context(), `UPDATE subscriptions SET active=NOT active WHERE id=$1 AND family_id=$2`, pathID(r), family(r))
 	if err != nil {

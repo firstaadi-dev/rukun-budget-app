@@ -29,6 +29,14 @@ type Family struct {
 	PeriodStartDay      int16
 	LedgerRevision      int64
 	SavingTarget        int16
+	IsPersonal          bool
+	PersonalOwnerUserID pgtype.Int8
+}
+
+type GoalAllocation struct {
+	FamilyID    int64
+	WalletID    int64
+	AmountMinor int64
 }
 
 type Investment struct {
@@ -74,9 +82,10 @@ type SavingsGoal struct {
 }
 
 type Session struct {
-	Token     string
-	UserID    int64
-	ExpiresAt pgtype.Timestamptz
+	Token          string
+	UserID         int64
+	ExpiresAt      pgtype.Timestamptz
+	ActiveFamilyID pgtype.Int8
 }
 
 type Subscription struct {
@@ -140,6 +149,14 @@ type User struct {
 	EmailVerifiedAt pgtype.Timestamptz
 	Avatar          []byte
 	AvatarMime      string
+}
+
+type UserSpace struct {
+	UserID      int64
+	FamilyID    int64
+	DisplayName string
+	DisabledAt  pgtype.Timestamptz
+	CreatedAt   pgtype.Timestamptz
 }
 
 type Wallet struct {

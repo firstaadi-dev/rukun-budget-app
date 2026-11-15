@@ -16,7 +16,7 @@ func TestTxFormDebtHasNoCategory(t *testing.T) {
 			var body bytes.Buffer
 			err := page.ExecuteTemplate(&body, "content", map[string]any{
 				"ID": int64(1), "Kind": kind, "KindLabel": kindLabel[kind],
-				"Form": map[string]string{"dompet": "0", "mata_uang": "USD"}, "Categories": []string{"Lainnya"},
+				"Form": map[string]string{"dompet": "0", "mata_uang": "USD"}, "Categories": []string{"Lainnya"}, "RecentCategories": []string{"Lainnya"},
 				"IsDebt": kindHutangPiutang[kind], "Currencies": Currencies,
 				"User": User{},
 			})

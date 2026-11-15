@@ -80,7 +80,7 @@ func TestPagesRender(t *testing.T) {
 				{Kind: "expense", Category: "Sekolah", Currency: "USD", Minor: 20000},
 				{Kind: "income", Category: "Gaji", Currency: "IDR", Minor: 1_500_000_000},
 			}, rates, "IDR", "Agustus 2026"),
-		}, "Dompet Bersama"},
+		}, "Dompet utama"},
 
 		// Dashboard yang sedang membawa peringatan tagihan. Dipisah jadi kasus
 		// sendiri karena bagian itu hanya muncul saat ada yang perlu dikerjakan,
@@ -224,17 +224,24 @@ func TestPagesRender(t *testing.T) {
 		{"transaksi_form.html", map[string]any{
 			"Title": "Catat Pengeluaran", "Nav": "transaksi", "Back": "/transaksi",
 			"Action": "/transaksi/baru?jenis=expense", "Kind": "expense", "KindLabel": "Pengeluaran",
-			"Form": form, "Wallets": viewWallets(wallets),
-			"Categories": []string{"Belanja", "Tagihan", "Transportasi"},
-			"Modes":      modeCicilan, "ModeLabel": modeLabel(""), "CicilanMaks": cicilanMaks,
+			"Form": form, "Wallets": viewWallets(wallets), "EntryURL": "/transaksi/baru?jenis=expense",
+			"RecentCategories": []string{"Belanja", "Tagihan", "Transportasi"},
+			"MoreCategories":   []string{"Sekolah"}, "HasMoreCategories": true,
+			"Modes": modeCicilan, "ModeLabel": modeLabel(""), "CicilanMaks": cicilanMaks,
 		}, "Transportasi"},
+		{"transaksi_form.html", map[string]any{
+			"Title": "Catat Pemasukan", "Nav": "transaksi", "Back": "/transaksi",
+			"Action": "/transaksi/baru?jenis=income", "Kind": "income", "KindLabel": "Pemasukan",
+			"Form": map[string]string{"tanggal": "2026-08-07"}, "Wallets": viewWallets(wallets),
+			"RecentCategories": []string{"Bunga"}, "User": User{ID: 1, Name: "Ayah", IsPersonal: true},
+		}, "Siap dicatat"},
 
 		// Mengubah satu angsuran: kolom jumlah bulan sudah tidak ada lagi, tapi
 		// centang edit massal dan hapus seluruh rangkaian muncul.
 		{"transaksi_form.html", map[string]any{
 			"Title": "Ubah Pengeluaran", "Nav": "transaksi", "Back": "/transaksi",
 			"Action": "/transaksi/7/ubah", "Kind": "expense", "KindLabel": "Pengeluaran", "ID": int64(7),
-			"Form": form, "Wallets": viewWallets(wallets), "Categories": []string{"Belanja"},
+			"Form": form, "Wallets": viewWallets(wallets), "RecentCategories": []string{"Belanja"},
 			"Modes": modeCicilan, "ModeLabel": modeLabel(""), "CicilanMaks": cicilanMaks,
 			"Series": Tx{ID: 7, SeriesID: 3, SeriesSeq: 2, SeriesN: 12, SeriesKind: "cicil"},
 		}, "Hapus seluruh rangkaian"},
@@ -245,7 +252,7 @@ func TestPagesRender(t *testing.T) {
 			"Title": "Catat Pengeluaran", "Nav": "transaksi", "Back": "/transaksi",
 			"Action": "/transaksi/baru?jenis=expense", "Kind": "expense", "KindLabel": "Pengeluaran",
 			"Form":    map[string]string{"tanggal": "2026-08-07", "mode": "cicil"},
-			"Wallets": viewWallets(wallets), "Categories": []string{"Belanja"},
+			"Wallets": viewWallets(wallets), "RecentCategories": []string{"Belanja"},
 			"Modes": modeCicilan, "ModeLabel": modeLabel("cicil"),
 			"ModeHint": modeHint("cicil"), "CicilanMaks": cicilanMaks,
 		}, "Pencatatan akan dibagi rata per bulan"},
@@ -495,7 +502,7 @@ func TestDeleteSeriesActions(t *testing.T) {
 				data := map[string]any{
 					"ID": tx.ID, "Nav": "transaksi", "Family": "Keluarga", "User": User{ID: 1},
 					"Action": "/transaksi/7/ubah", "Kind": "expense", "KindLabel": "Pengeluaran",
-					"Form": map[string]string{}, "Categories": []string{},
+					"Form": map[string]string{}, "RecentCategories": []string{},
 				}
 				if kind != "" {
 					tx.SeriesID, tx.SeriesKind, tx.SeriesN, tx.SeriesSeq = 3, kind, 12, 2

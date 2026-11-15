@@ -13,14 +13,14 @@ SELECT t.id, t.kind, t.occurred_on,
        COALESCE(t.qty_e8, 0) AS qty_e8, COALESCE(t.cost_basis_minor, 0) AS cost_basis_minor,
        COALESCE(t.series_id, 0) AS series_id, COALESCE(t.series_seq, 0) AS series_seq,
        COALESCE(t.series_n, 0) AS series_n, COALESCE(t.series_kind, '') AS series_kind,
-       t.note, COALESCE(rec.name, u.name, '') AS created_by, COALESCE(t.recorder_id,t.created_by,0)::bigint AS recorder_id, COALESCE(u.name, '') AS entered_by, t.occurred_time, (t.receipt IS NOT NULL)::boolean AS has_receipt, t.created_at, t.is_adjustment
+       t.note, COALESCE(rec.display_name, author.display_name, '') AS created_by, COALESCE(t.recorder_id,t.created_by,0)::bigint AS recorder_id, COALESCE(author.display_name, '') AS entered_by, t.occurred_time, (t.receipt IS NOT NULL)::boolean AS has_receipt, t.created_at, t.is_adjustment
 FROM transactions t
 LEFT JOIN wallets w ON w.id = t.wallet_id
 LEFT JOIN wallets w2 ON w2.id = t.to_wallet_id
 LEFT JOIN parties p ON p.id = t.party_id
 LEFT JOIN investments iv ON iv.id = t.investment_id
-LEFT JOIN users u ON u.id = t.created_by
-LEFT JOIN users rec ON rec.id = t.recorder_id AND rec.family_id = t.family_id
+LEFT JOIN user_spaces author ON author.user_id = t.created_by AND author.family_id = t.family_id
+LEFT JOIN user_spaces rec ON rec.user_id = t.recorder_id AND rec.family_id = t.family_id
 WHERE t.family_id = sqlc.arg(family_id)
   AND (sqlc.arg(transaction_id)::bigint = 0 OR t.id = sqlc.arg(transaction_id))
   AND (sqlc.arg(party_id)::bigint = 0 OR t.party_id = sqlc.arg(party_id))

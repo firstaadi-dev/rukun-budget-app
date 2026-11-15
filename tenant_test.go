@@ -113,6 +113,9 @@ func TestMetodeStoreDataMenerimaFamilyID(t *testing.T) {
 		// Akun mandiri belum punya familyID. Pengaitan keluarga hanya boleh
 		// melalui CreateFamilyForUser/JoinFamily saat family_id masih NULL.
 		"JoinFamily": true, "CreateFamilyForUser": true,
+		// Membership scoped helpers resolve the current user's spaces or revoke
+		// that user's sessions across every scope as explicitly requested.
+		"Spaces": true, "SetSessionSpace": true, "DeleteAllUserSessions": true,
 
 		// Harga pasar, bukan catatan keluarga. Harga SPUS sama untuk siapa pun
 		// yang memegangnya, tidak ada satu pun angka milik keluarga di tabel

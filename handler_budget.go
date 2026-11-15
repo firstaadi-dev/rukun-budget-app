@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 )
 
@@ -53,7 +54,10 @@ func (a *App) budgetList(w http.ResponseWriter, r *http.Request) {
 		items[i] = budgetItem{Category: cats[i], Used: Format(spent, a.base), HasLimit: cats[i].BudgetMinor > 0,
 			Remaining:  Format(max(0, cats[i].BudgetMinor-spent), a.base),
 			OverAmount: Format(max(0, spent-cats[i].BudgetMinor), a.base),
-			Percent:    int(float64(spent) / float64(max(1, cats[i].BudgetMinor)) * 100), Over: spent > cats[i].BudgetMinor}
+			Percent:    0, Over: cats[i].BudgetMinor > 0 && spent > cats[i].BudgetMinor}
+		if cats[i].BudgetMinor > 0 {
+			items[i].Percent = int(float64(spent) / float64(cats[i].BudgetMinor) * 100)
+		}
 		totalUsed += spent
 		totalLimit += cats[i].BudgetMinor
 		if cats[i].BudgetMinor == 0 {
@@ -62,7 +66,7 @@ func (a *App) budgetList(w http.ResponseWriter, r *http.Request) {
 	}
 	a.render(w, r, "anggaran.html", map[string]any{"Title": "Anggaran", "Nav": "anggaran", "Base": a.base, "Period": p.Label,
 		"Categories": items, "TotalUsed": Format(totalUsed, a.base), "TotalLimit": Format(totalLimit, a.base),
-		"Available": Format(max(0, totalLimit-totalUsed), a.base), "Unbudgeted": unbudgeted})
+		"Available": Format(max(0, totalLimit-totalUsed), a.base), "Unbudgeted": unbudgeted, "PeriodDays": periodDays(), "PeriodStartDay": f.PeriodStartDay})
 }
 
 func (a *App) categoryBudget(w http.ResponseWriter, r *http.Request) {
@@ -82,6 +86,19 @@ func (a *App) categoryBudget(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/anggaran", http.StatusSeeOther)
+}
+
+func (a *App) budgetPeriod(w http.ResponseWriter, r *http.Request) {
+	day, err := strconv.Atoi(r.FormValue("hari_mulai"))
+	if err != nil || day < 1 || day > 28 {
+		http.Error(w, "Pilih tanggal awal periode antara 1–28.", http.StatusUnprocessableEntity)
+		return
+	}
+	if err := a.store.UpdateFamilyPeriodStartDay(r.Context(), family(r), day); err != nil {
 		a.fail(w, r, err)
 		return
 	}

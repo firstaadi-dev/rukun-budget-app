@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -349,6 +350,14 @@ func (a *App) txForm(w http.ResponseWriter, r *http.Request) {
 			f["ke_dompet"] = strconv.FormatInt(t.ToWalletID, 10)
 			f["nominal_diterima"] = FormatPlain(t.AmountInMino, t.ToWalletCur)
 			f["biaya_admin"] = FormatPlain(t.AdminFee, t.WalletCur)
+			if t.IsCrossCur() {
+				priceCur, perCur := a.quoteDirection(ctx, family(r), t.WalletCur, t.ToWalletCur)
+				rate := t.Rate()
+				if perCur == t.ToWalletCur {
+					rate = rate.Invert()
+				}
+				f["kurs"] = FormatPlain(rate.Convert(pow10(Exp(perCur))), priceCur)
+			}
 		}
 	}
 	a.renderTxForm(w, r, t.Kind, id, f, "")
@@ -422,7 +431,16 @@ func (a *App) renderTxForm(w http.ResponseWriter, r *http.Request, kind string, 
 			a.fail(w, r, err)
 			return
 		}
-		data["Categories"] = cats
+		recent, err := a.store.Transactions(ctx, family(r), TxFilter{Kinds: []string{kind}, Limit: 100})
+		if err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		cats = prioritizeCategories(cats, recent, f["kategori"])
+		quick := min(8, len(cats))
+		data["RecentCategories"] = cats[:quick]
+		data["MoreCategories"] = cats[quick:]
+		data["HasMoreCategories"] = quick < len(cats)
 	}
 
 	if kind == "transfer" {
@@ -436,7 +454,7 @@ func (a *App) renderTxForm(w http.ResponseWriter, r *http.Request, kind string, 
 				f["dompet"] = strconv.FormatInt(firstOtherWallet(wallets, f["ke_dompet"]), 10)
 			}
 		}
-		if f["ke_dompet"] == "" || f["ke_dompet"] == f["dompet"] {
+		if errMsg == "" && (f["ke_dompet"] == "" || f["ke_dompet"] == f["dompet"]) {
 			f["ke_dompet"] = strconv.FormatInt(firstOtherWallet(wallets, f["dompet"]), 10)
 		}
 
@@ -456,6 +474,30 @@ func (a *App) renderTxForm(w http.ResponseWriter, r *http.Request, kind string, 
 		w.WriteHeader(http.StatusUnprocessableEntity)
 	}
 	a.render(w, r, "transaksi_form.html", data)
+}
+
+func prioritizeCategories(categories []string, txs []Tx, selected string) []string {
+	lastUsed := make(map[string]int, len(categories))
+	for _, tx := range txs {
+		if _, exists := lastUsed[tx.Category]; !exists {
+			lastUsed[tx.Category] = len(lastUsed)
+		}
+	}
+	sort.SliceStable(categories, func(i, j int) bool {
+		if categories[i] == selected || categories[j] == selected {
+			return categories[i] == selected && categories[j] != selected
+		}
+		iRank, iUsed := lastUsed[categories[i]]
+		jRank, jUsed := lastUsed[categories[j]]
+		if iUsed != jUsed {
+			return iUsed
+		}
+		if iUsed {
+			return iRank < jRank
+		}
+		return false
+	})
+	return categories
 }
 
 // firstOtherWallet memilih dompet mana pun selain yang sudah jadi sumber,
@@ -712,19 +754,37 @@ func (a *App) checkBalance(r *http.Request, t Tx, excludeTxID int64) error {
 	// Bertanggal maju: belum menyentuh saldo hari ini, jadi belum ada yang bisa
 	// ditembusnya. Pemeriksaannya menyusul sendiri lewat transaksi berikutnya
 	// yang dicatat setelah tanggalnya lewat.
-	if t.Date.After(a.today()) {
+	future := hari(t.Date).After(hari(a.today()))
+	if future && excludeTxID == 0 {
 		return nil
 	}
 
-	after := wl.BalanceMinor - t.AmountMinor
+	after, reserved := wl.BalanceMinor, wl.CicilanMendatangMinor
+	var old Tx
 	if excludeTxID != 0 {
-		if old, err := a.store.Transaction(r.Context(), family(r), excludeTxID); err == nil && old.WalletID == wl.ID && !hari(old.Date).After(hari(a.today())) {
-			after += old.AmountMinor
+		old, err = a.store.Transaction(r.Context(), family(r), excludeTxID)
+		if err != nil {
+			return err
 		}
+		if old.WalletID == wl.ID {
+			if !hari(old.Date).After(hari(a.today())) {
+				after += old.AmountMinor
+			} else if old.SeriesKind == "cicil" {
+				reserved -= old.AmountMinor
+			}
+		}
+	}
+	if future {
+		if old.SeriesKind != "cicil" || !wl.IsCredit() {
+			return nil
+		}
+		reserved += t.AmountMinor
+	} else {
+		after -= t.AmountMinor
 	}
 
 	if wl.IsCredit() {
-		if wl.HasLimit() && wl.CicilanMendatangMinor-after > wl.LimitMinor {
+		if wl.HasLimit() && reserved-after > wl.LimitMinor {
 			return errors.New("Melebihi limit " + wl.Name + ". Sisa limit " +
 				Format(wl.SisaLimitMinor(), wl.Currency) + " dari " +
 				Format(wl.LimitMinor, wl.Currency) + ".")
@@ -759,6 +819,18 @@ func (a *App) txCreate(w http.ResponseWriter, r *http.Request) {
 	jadwal := jadwalCicilan(t, n, bagi)
 	jatuh := t
 	jatuh.AmountMinor = totalSampai(jadwal, a.today())
+	if bagi {
+		wallet, err := a.store.Wallet(r.Context(), family(r), t.WalletID)
+		if err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		if wallet.IsCredit() {
+			// Credit reserves the whole purchase, including installments not yet due.
+			jatuh.AmountMinor = t.AmountMinor
+			jatuh.Date = a.today()
+		}
+	}
 	if err := a.checkBalance(r, jatuh, 0); err != nil {
 		f["kembali"] = localReturnURL(r, r.URL.Query().Get("kembali"))
 		a.renderTxForm(w, r, kind, 0, f, err.Error())
@@ -776,6 +848,11 @@ func (a *App) txCreate(w http.ResponseWriter, r *http.Request) {
 	dest, _ := url.Parse(to)
 	query := dest.Query()
 	query.Set("tersimpan", strconv.FormatInt(id, 10))
+	repeat := "/transaksi/baru?jenis=" + kind
+	if to != "" {
+		repeat += "&kembali=" + url.QueryEscape(to)
+	}
+	query.Set("catat_lagi", repeat)
 	dest.RawQuery = query.Encode()
 	to = dest.String()
 	http.Redirect(w, r, to, http.StatusSeeOther)

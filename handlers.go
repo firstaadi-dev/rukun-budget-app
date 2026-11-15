@@ -24,8 +24,10 @@ func (a *App) render(w http.ResponseWriter, r *http.Request, page string, data m
 	data["Family"] = u.FamilyName
 	data["Path"] = r.URL.Path
 	data["V"] = a.ver
+	data["SpaceName"] = u.SpaceName
 	if saved, _ := strconv.ParseInt(r.URL.Query().Get("tersimpan"), 10, 64); saved > 0 {
 		data["SavedTxID"] = saved
+		data["SavedEntryURL"] = localReturnURL(r, r.URL.Query().Get("catat_lagi"))
 	}
 	if err := a.designData(r, page, data); err != nil {
 		a.fail(w, r, err)

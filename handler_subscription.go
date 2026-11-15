@@ -16,6 +16,10 @@ var subscriptionIntervals = []struct {
 }{{1, "Bulanan"}, {2, "Tiap 2 bulan"}, {3, "Tiap 3 bulan"}, {6, "Tiap 6 bulan"}, {12, "Tahunan"}}
 
 func (a *App) subscriptionList(w http.ResponseWriter, r *http.Request) {
+	a.renderSubscriptions(w, r, "")
+}
+
+func (a *App) renderSubscriptions(w http.ResponseWriter, r *http.Request, message string) {
 	items, err := a.store.Subscriptions(r.Context(), family(r), false)
 	if err != nil {
 		a.fail(w, r, err)
@@ -25,7 +29,10 @@ func (a *App) subscriptionList(w http.ResponseWriter, r *http.Request) {
 		items[i].Amount = Format(items[i].AmountMinor, items[i].Currency)
 		items[i].NextLabel = tanggalPendek(items[i].NextDate.Time)
 	}
-	a.render(w, r, "subscription.html", map[string]any{"Title": "Langganan & Tagihan Rutin", "Nav": "subscription", "Items": items, "Today": a.today()})
+	if message != "" {
+		w.WriteHeader(http.StatusUnprocessableEntity)
+	}
+	a.render(w, r, "subscription.html", map[string]any{"Title": "Langganan & Tagihan Rutin", "Nav": "subscription", "Items": items, "Today": a.today(), "Error": message})
 }
 
 func (a *App) subscriptionForm(w http.ResponseWriter, r *http.Request) {
@@ -65,6 +72,14 @@ func (a *App) subscriptionFormPage(w http.ResponseWriter, r *http.Request, id in
 	if err != nil {
 		a.fail(w, r, err)
 		return
+	}
+	if id == 0 && f["dompet"] == "" {
+		for _, wallet := range wallets {
+			if wallet.IsPrimary {
+				f["dompet"] = strconv.FormatInt(wallet.ID, 10)
+				break
+			}
+		}
 	}
 	if msg != "" {
 		w.WriteHeader(http.StatusUnprocessableEntity)
@@ -154,7 +169,22 @@ func (a *App) subscriptionDelete(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) subscriptionPay(w http.ResponseWriter, r *http.Request) {
-	err := a.store.PaySubscription(r.Context(), family(r), pathID(r), userFrom(r.Context()).ID, pgtype.Date{Time: a.today(), Valid: true})
+	items, err := a.store.Subscriptions(r.Context(), family(r), false)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	for _, item := range items {
+		if item.ID == pathID(r) {
+			payment := Tx{Kind: "expense", Date: a.today(), WalletID: item.WalletID, AmountMinor: item.AmountMinor}
+			if err := a.checkBalance(r, payment, 0); err != nil {
+				a.renderSubscriptions(w, r, err.Error())
+				return
+			}
+			break
+		}
+	}
+	err = a.store.PaySubscription(r.Context(), family(r), pathID(r), userFrom(r.Context()).ID, pgtype.Date{Time: a.today(), Valid: true})
 	if errors.Is(err, ErrNotFound) {
 		a.notFound(w)
 		return

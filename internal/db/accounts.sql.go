@@ -11,6 +11,21 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const addUserSpace = `-- name: AddUserSpace :exec
+INSERT INTO user_spaces (user_id, family_id, display_name) SELECT $1, $2, name FROM users WHERE id = $1
+ON CONFLICT (user_id, family_id) DO NOTHING
+`
+
+type AddUserSpaceParams struct {
+	UserID   int64
+	FamilyID int64
+}
+
+func (q *Queries) AddUserSpace(ctx context.Context, arg AddUserSpaceParams) error {
+	_, err := q.db.Exec(ctx, addUserSpace, arg.UserID, arg.FamilyID)
+	return err
+}
+
 const createFirebaseUser = `-- name: CreateFirebaseUser :one
 INSERT INTO users (name, email, firebase_uid)
 VALUES ($1, $2, $3)
@@ -30,19 +45,58 @@ func (q *Queries) CreateFirebaseUser(ctx context.Context, arg CreateFirebaseUser
 	return id, err
 }
 
+const createPersonalSpace = `-- name: CreatePersonalSpace :one
+INSERT INTO families (name, signup_code, is_personal, personal_owner_user_id, billing_owner_user_id)
+VALUES ($2, substr(replace(gen_random_uuid()::text, '-', ''), 1, 16), TRUE, $1, $1)
+ON CONFLICT (personal_owner_user_id) WHERE is_personal DO UPDATE SET personal_owner_user_id = EXCLUDED.personal_owner_user_id
+RETURNING id, name
+`
+
+type CreatePersonalSpaceParams struct {
+	PersonalOwnerUserID pgtype.Int8
+	Name                string
+}
+
+type CreatePersonalSpaceRow struct {
+	ID   int64
+	Name string
+}
+
+func (q *Queries) CreatePersonalSpace(ctx context.Context, arg CreatePersonalSpaceParams) (CreatePersonalSpaceRow, error) {
+	row := q.db.QueryRow(ctx, createPersonalSpace, arg.PersonalOwnerUserID, arg.Name)
+	var i CreatePersonalSpaceRow
+	err := row.Scan(&i.ID, &i.Name)
+	return i, err
+}
+
 const createSession = `-- name: CreateSession :exec
-INSERT INTO sessions (token, user_id, expires_at)
-VALUES ($1, $2, $3)
+INSERT INTO sessions (token, user_id, expires_at, active_family_id)
+SELECT $1, u.id, $3, COALESCE(
+    (SELECT us.family_id FROM user_spaces us WHERE us.user_id=u.id AND us.family_id=u.family_id AND us.disabled_at IS NULL),
+    (SELECT us.family_id FROM user_spaces us JOIN families f ON f.id=us.family_id WHERE us.user_id=u.id AND us.disabled_at IS NULL AND f.is_personal ORDER BY us.family_id LIMIT 1),
+    (SELECT us.family_id FROM user_spaces us WHERE us.user_id=u.id AND us.disabled_at IS NULL ORDER BY us.created_at, us.family_id LIMIT 1)
+)
+FROM users u
+WHERE u.id = $2 AND EXISTS (SELECT 1 FROM user_spaces us WHERE us.user_id=u.id AND us.disabled_at IS NULL)
 `
 
 type CreateSessionParams struct {
 	Token     string
-	UserID    int64
+	ID        int64
 	ExpiresAt pgtype.Timestamptz
 }
 
 func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) error {
-	_, err := q.db.Exec(ctx, createSession, arg.Token, arg.UserID, arg.ExpiresAt)
+	_, err := q.db.Exec(ctx, createSession, arg.Token, arg.ID, arg.ExpiresAt)
+	return err
+}
+
+const deleteAllUserSessions = `-- name: DeleteAllUserSessions :exec
+DELETE FROM sessions WHERE user_id = $1
+`
+
+func (q *Queries) DeleteAllUserSessions(ctx context.Context, userID int64) error {
+	_, err := q.db.Exec(ctx, deleteAllUserSessions, userID)
 	return err
 }
 
@@ -56,25 +110,24 @@ func (q *Queries) DeleteSession(ctx context.Context, token string) error {
 }
 
 const deleteUserSessions = `-- name: DeleteUserSessions :exec
-DELETE FROM sessions s USING users u
-WHERE s.user_id = u.id AND u.id = $1 AND u.family_id = $2
+DELETE FROM sessions s
+WHERE s.user_id = $1 AND s.active_family_id = $2
 `
 
 type DeleteUserSessionsParams struct {
-	ID       int64
-	FamilyID pgtype.Int8
+	UserID         int64
+	ActiveFamilyID pgtype.Int8
 }
 
 func (q *Queries) DeleteUserSessions(ctx context.Context, arg DeleteUserSessionsParams) error {
-	_, err := q.db.Exec(ctx, deleteUserSessions, arg.ID, arg.FamilyID)
+	_, err := q.db.Exec(ctx, deleteUserSessions, arg.UserID, arg.ActiveFamilyID)
 	return err
 }
 
 const firebaseUser = `-- name: FirebaseUser :one
 SELECT u.id, u.name, u.email, u.firebase_uid, u.email_verified_at,
        COALESCE(u.family_id, 0) AS family_id, COALESCE(f.name, '') AS family_name,
-       CASE WHEN u.id = (SELECT min(id) FROM users WHERE family_id = u.family_id)
-            THEN true ELSE false END AS kepala,
+       CASE WHEN f.billing_owner_user_id = u.id THEN true ELSE false END AS kepala,
        u.disabled_at
 FROM users u LEFT JOIN families f ON f.id = u.family_id
 WHERE u.firebase_uid = $1
@@ -130,15 +183,14 @@ func (q *Queries) PurgeSessions(ctx context.Context) error {
 }
 
 const sessionUser = `-- name: SessionUser :one
-SELECT u.id, u.name, u.email, u.firebase_uid, u.email_verified_at,
-       COALESCE(u.family_id, 0) AS family_id, COALESCE(f.name, '') AS family_name,
-       CASE WHEN u.id = (SELECT min(id) FROM users WHERE family_id = u.family_id)
-            THEN true ELSE false END AS kepala
+SELECT u.id, active.display_name AS name, u.email, u.firebase_uid, u.email_verified_at,
+       s.active_family_id AS family_id, f.name AS family_name, f.is_personal,
+       CASE WHEN f.billing_owner_user_id = u.id THEN true ELSE false END AS kepala
 FROM sessions s
 JOIN users u ON u.id = s.user_id
-LEFT JOIN families f ON f.id = u.family_id
-WHERE s.token = $1 AND s.expires_at > now() AND u.disabled_at IS NULL
-  AND u.firebase_uid IS NOT NULL AND u.email_verified_at IS NOT NULL
+JOIN user_spaces active ON active.user_id = u.id AND active.family_id = s.active_family_id AND active.disabled_at IS NULL
+JOIN families f ON f.id = s.active_family_id
+WHERE s.token = $1 AND s.expires_at > now() AND u.firebase_uid IS NOT NULL AND u.email_verified_at IS NOT NULL
 `
 
 type SessionUserRow struct {
@@ -147,8 +199,9 @@ type SessionUserRow struct {
 	Email           pgtype.Text
 	FirebaseUid     pgtype.Text
 	EmailVerifiedAt pgtype.Timestamptz
-	FamilyID        int64
+	FamilyID        pgtype.Int8
 	FamilyName      string
+	IsPersonal      bool
 	Kepala          bool
 }
 
@@ -163,7 +216,94 @@ func (q *Queries) SessionUser(ctx context.Context, token string) (SessionUserRow
 		&i.EmailVerifiedAt,
 		&i.FamilyID,
 		&i.FamilyName,
+		&i.IsPersonal,
 		&i.Kepala,
 	)
+	return i, err
+}
+
+const setLegacyFamilyIfEmpty = `-- name: SetLegacyFamilyIfEmpty :exec
+UPDATE users SET family_id = $2 WHERE id = $1 AND family_id IS NULL
+`
+
+type SetLegacyFamilyIfEmptyParams struct {
+	ID       int64
+	FamilyID pgtype.Int8
+}
+
+func (q *Queries) SetLegacyFamilyIfEmpty(ctx context.Context, arg SetLegacyFamilyIfEmptyParams) error {
+	_, err := q.db.Exec(ctx, setLegacyFamilyIfEmpty, arg.ID, arg.FamilyID)
+	return err
+}
+
+const setSessionSpace = `-- name: SetSessionSpace :execrows
+UPDATE sessions s SET active_family_id = $3
+WHERE s.token = $1 AND s.user_id = $2 AND s.expires_at > now()
+  AND EXISTS (SELECT 1 FROM user_spaces us WHERE us.user_id = $2 AND us.family_id = $3 AND us.disabled_at IS NULL)
+`
+
+type SetSessionSpaceParams struct {
+	Token          string
+	UserID         int64
+	ActiveFamilyID pgtype.Int8
+}
+
+func (q *Queries) SetSessionSpace(ctx context.Context, arg SetSessionSpaceParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setSessionSpace, arg.Token, arg.UserID, arg.ActiveFamilyID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const spacesForUser = `-- name: SpacesForUser :many
+SELECT f.id, f.name, f.is_personal
+FROM user_spaces us JOIN families f ON f.id = us.family_id
+WHERE us.user_id = $1 AND us.disabled_at IS NULL
+ORDER BY f.is_personal DESC, f.id
+`
+
+type SpacesForUserRow struct {
+	ID         int64
+	Name       string
+	IsPersonal bool
+}
+
+func (q *Queries) SpacesForUser(ctx context.Context, userID int64) ([]SpacesForUserRow, error) {
+	rows, err := q.db.Query(ctx, spacesForUser, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SpacesForUserRow
+	for rows.Next() {
+		var i SpacesForUserRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.IsPersonal); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const verifiedFirebaseUser = `-- name: VerifiedFirebaseUser :one
+SELECT u.id, u.name,
+       EXISTS (SELECT 1 FROM families f WHERE f.is_personal AND f.personal_owner_user_id = u.id) AS has_personal_space
+FROM users u WHERE u.firebase_uid = $1 AND u.email_verified_at IS NOT NULL
+`
+
+type VerifiedFirebaseUserRow struct {
+	ID               int64
+	Name             string
+	HasPersonalSpace bool
+}
+
+func (q *Queries) VerifiedFirebaseUser(ctx context.Context, firebaseUid pgtype.Text) (VerifiedFirebaseUserRow, error) {
+	row := q.db.QueryRow(ctx, verifiedFirebaseUser, firebaseUid)
+	var i VerifiedFirebaseUserRow
+	err := row.Scan(&i.ID, &i.Name, &i.HasPersonalSpace)
 	return i, err
 }

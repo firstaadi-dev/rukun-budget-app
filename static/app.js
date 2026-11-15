@@ -56,10 +56,11 @@ const symOf = (sel) => sel.selectedOptions[0]?.dataset.symbol || '';
   const edited = $('[data-after-edit][data-tx-detail]');
   const key = `rukun-draft:${document.body.dataset.family}:${document.body.dataset.user}:${form?.dataset.editId || edited?.dataset.txDetail || '0'}`;
   const params = new URLSearchParams(location.search);
+  const preset = JSON.stringify([params.get('ke'), params.get('nominal')]);
   const clear = () => { try { sessionStorage.removeItem(key); } catch {} };
   if ($('[data-saved-transaction]') || edited) {
     clear();
-    const url = new URL(location.href); url.searchParams.delete('tersimpan');
+    const url = new URL(location.href); url.searchParams.delete('tersimpan'); url.searchParams.delete('catat_lagi');
     if (window === window.top) history.replaceState(history.state, '', url.pathname + url.search + url.hash);
   }
   $$('form[action="/keluar"]').forEach(logout => logout.addEventListener('submit', () => {
@@ -68,7 +69,7 @@ const symOf = (sel) => sel.selectedOptions[0]?.dataset.symbol || '';
   if (!form) return;
   let draft;
   try { draft = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch {}
-  if (draft?.fields && typeof draft.fields === 'object' && !$('[role="alert"]') && !params.has('ke') && !params.has('nominal')) {
+  if (draft?.fields && typeof draft.fields === 'object' && !$('[role="alert"]') && ((!params.has('ke') && !params.has('nominal')) || draft.preset === preset)) {
     const fields = draft.fields;
     const shared = ['dompet', 'tanggal', 'jam', 'pencatat', 'catatan'];
     if (draft.kind !== form.dataset.kind) {
@@ -94,7 +95,7 @@ const symOf = (sel) => sel.selectedOptions[0]?.dataset.symbol || '';
   }
   const save = () => {
     const fields = Object.fromEntries([...new FormData(form)].filter(([, value]) => typeof value === 'string'));
-    try { sessionStorage.setItem(key, JSON.stringify({ kind: form.dataset.kind, fields, receipt: !!$('[type="file"]', form)?.files.length })); } catch {}
+    try { sessionStorage.setItem(key, JSON.stringify({ kind: form.dataset.kind, preset, fields, receipt: !!$('[type="file"]', form)?.files.length })); } catch {}
   };
   form.addEventListener('input', save); form.addEventListener('change', save); form.addEventListener('submit', save);
   $('[data-discard-draft]', form)?.addEventListener('click', () => { clear(); location.reload(); });

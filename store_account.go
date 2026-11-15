@@ -19,14 +19,11 @@ type User struct {
 	EmailVerified bool
 	FamilyID      int64
 	FamilyName    string
-	// Kepala: anggota pertama keluarga ini, yaitu pembuat keluarga.
-	// Dialah satu-satunya yang boleh menonaktifkan
-	// anggota lain. Perannya diturunkan dari urutan pendaftaran, bukan disimpan
-	// sebagai kolom sendiri: dengan begitu tidak ada keluarga yang bisa
-	// kehilangan kepalanya karena satu baris data salah ubah.
+	SpaceName     string
+	IsPersonal    bool
+	// Kepala adalah pemilik ruang yang ditetapkan saat ruang bersama dibuat.
 	Kepala bool
-	// Disabled: aksesnya sudah dicabut. Sesi yang sudah berjalan ikut mati
-	// karena SessionUser menyaringnya.
+	// Disabled is the legacy account-wide flag; active access is checked per space.
 	Disabled bool
 }
 
@@ -39,13 +36,10 @@ type Member struct {
 	Txs int
 }
 
-// kepalaKeluarga: potongan yang menandai anggota pertama sebuah keluarga.
-const kepalaKeluarga = `u.id = (SELECT min(id) FROM users WHERE family_id = u.family_id)`
-
 // Members mengurut sesuai urutan pendaftaran, jadi kepala keluarga selalu di
 // atas dan anggota yang baru masuk selalu di bawah.
 func (s *Store) Members(ctx context.Context, familyID int64) ([]Member, error) {
-	rows, err := sqlcdb.New(s.db).GetMembers(ctx, pgtype.Int8{Int64: familyID, Valid: true})
+	rows, err := sqlcdb.New(s.db).GetMembers(ctx, familyID)
 	if err != nil {
 		return nil, err
 	}
@@ -66,7 +60,7 @@ func (s *Store) SetMemberActive(ctx context.Context, familyID, id int64, aktif b
 		waktu = pgtype.Timestamptz{Time: time.Now(), Valid: true}
 	}
 	rows, err := sqlcdb.New(s.db).SetMemberActive(ctx, sqlcdb.SetMemberActiveParams{
-		DisabledAt: waktu, ID: id, FamilyID: pgtype.Int8{Int64: familyID, Valid: true},
+		DisabledAt: waktu, UserID: id, FamilyID: familyID,
 	})
 	if err == nil && rows == 0 {
 		return ErrNotFound
@@ -74,13 +68,15 @@ func (s *Store) SetMemberActive(ctx context.Context, familyID, id int64, aktif b
 	return err
 }
 
-// DeleteUserSessions memutus seluruh sesi seorang anggota di semua perangkat.
-// Dipanggil setelah sandi diganti dan setelah akses dicabut — tanpa ini,
-// keduanya baru benar-benar berlaku sebulan kemudian saat sesi lamanya habis.
+// DeleteUserSessions memutus sesi anggota yang aktif pada satu ruang.
 func (s *Store) DeleteUserSessions(ctx context.Context, familyID, userID int64) error {
 	return sqlcdb.New(s.db).DeleteUserSessions(ctx, sqlcdb.DeleteUserSessionsParams{
-		ID: userID, FamilyID: pgtype.Int8{Int64: familyID, Valid: true},
+		UserID: userID, ActiveFamilyID: pgtype.Int8{Int64: familyID, Valid: true},
 	})
+}
+
+func (s *Store) DeleteAllUserSessions(ctx context.Context, userID int64) error {
+	return sqlcdb.New(s.db).DeleteAllUserSessions(ctx, userID)
 }
 
 func (s *Store) CreateFirebaseUser(ctx context.Context, uid, email, name string) (int64, error) {
@@ -104,7 +100,36 @@ func (s *Store) FirebaseUser(ctx context.Context, uid string) (User, error) {
 }
 
 func (s *Store) MarkFirebaseEmailVerified(ctx context.Context, uid string) error {
-	return sqlcdb.New(s.db).MarkFirebaseEmailVerified(ctx, pgtype.Text{String: uid, Valid: true})
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	q := sqlcdb.New(tx)
+	if err := q.MarkFirebaseEmailVerified(ctx, pgtype.Text{String: uid, Valid: true}); err != nil {
+		return err
+	}
+	verified, err := q.VerifiedFirebaseUser(ctx, pgtype.Text{String: uid, Valid: true})
+	if err != nil {
+		return err
+	}
+	userID, name := verified.ID, verified.Name
+	row, err := q.CreatePersonalSpace(ctx, sqlcdb.CreatePersonalSpaceParams{PersonalOwnerUserID: pgtype.Int8{Int64: userID, Valid: true}, Name: "Pribadi — " + name})
+	if err != nil {
+		return err
+	}
+	if err := q.AddUserSpace(ctx, sqlcdb.AddUserSpaceParams{UserID: userID, FamilyID: row.ID}); err != nil {
+		return err
+	}
+	if err := q.SetLegacyFamilyIfEmpty(ctx, sqlcdb.SetLegacyFamilyIfEmptyParams{ID: userID, FamilyID: pgtype.Int8{Int64: row.ID, Valid: true}}); err != nil {
+		return err
+	}
+	if !verified.HasPersonalSpace {
+		if err := q.SeedFamilyCategories(ctx, row.ID); err != nil {
+			return err
+		}
+	}
+	return tx.Commit(ctx)
 }
 
 func (s *Store) JoinFamily(ctx context.Context, userID int64, code, name string) error {
@@ -121,13 +146,17 @@ func (s *Store) JoinFamily(ctx context.Context, userID int64, code, name string)
 		}
 		return err
 	}
-	rows, err := q.LinkUserToFamily(ctx, sqlcdb.LinkUserToFamilyParams{
-		FamilyID: pgtype.Int8{Int64: familyID, Valid: true}, ID: userID, Name: name,
-	})
+	rows, err := q.LinkUserToFamily(ctx, sqlcdb.LinkUserToFamilyParams{FamilyID: familyID, UserID: userID, DisplayName: name})
 	if err == nil && rows == 0 {
 		return ErrAlreadyLinked
 	}
 	if err != nil {
+		return err
+	}
+	if err := q.ClaimFamilyOwnerIfUnset(ctx, sqlcdb.ClaimFamilyOwnerIfUnsetParams{ID: familyID, BillingOwnerUserID: pgtype.Int8{Int64: userID, Valid: true}}); err != nil {
+		return err
+	}
+	if err := q.SetLegacyFamilyIfEmpty(ctx, sqlcdb.SetLegacyFamilyIfEmptyParams{ID: userID, FamilyID: pgtype.Int8{Int64: familyID, Valid: true}}); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
@@ -140,13 +169,6 @@ func (s *Store) CreateFamilyForUser(ctx context.Context, userID int64, name, cod
 	}
 	defer tx.Rollback(ctx)
 	q := sqlcdb.New(tx)
-	linked, err := q.UserLinkedForUpdate(ctx, userID)
-	if err != nil {
-		return Family{}, err
-	}
-	if linked {
-		return Family{}, ErrAlreadyLinked
-	}
 	row, err := q.InsertFamily(ctx, sqlcdb.InsertFamilyParams{
 		Name: name, SignupCode: code, BillingOwnerUserID: pgtype.Int8{Int64: userID, Valid: true},
 	})
@@ -155,9 +177,10 @@ func (s *Store) CreateFamilyForUser(ctx context.Context, userID int64, name, cod
 	}
 	f := Family{ID: row.ID, Name: row.Name, SignupCode: row.SignupCode,
 		SignupCodeExpiresAt: row.SignupCodeExpiresAt.Time, CreatedAt: row.CreatedAt.Time}
-	if err := q.AssignUserFamily(ctx, sqlcdb.AssignUserFamilyParams{
-		FamilyID: pgtype.Int8{Int64: f.ID, Valid: true}, ID: userID,
-	}); err != nil {
+	if err := q.AssignUserFamily(ctx, sqlcdb.AssignUserFamilyParams{FamilyID: f.ID, UserID: userID}); err != nil {
+		return Family{}, err
+	}
+	if err := q.SetLegacyFamilyIfEmpty(ctx, sqlcdb.SetLegacyFamilyIfEmptyParams{ID: userID, FamilyID: pgtype.Int8{Int64: f.ID, Valid: true}}); err != nil {
 		return Family{}, err
 	}
 	if err := q.SeedFamilyCategories(ctx, f.ID); err != nil {
@@ -170,14 +193,40 @@ func (s *Store) CreateFamilyForUser(ctx context.Context, userID int64, name, cod
 }
 
 func (s *Store) UserCount(ctx context.Context, familyID int64) (int, error) {
-	n, err := sqlcdb.New(s.db).CountFamilyUsers(ctx, pgtype.Int8{Int64: familyID, Valid: true})
+	n, err := sqlcdb.New(s.db).CountFamilyUsers(ctx, familyID)
 	return int(n), err
 }
 
 func (s *Store) CreateSession(ctx context.Context, token string, userID int64, until time.Time) error {
 	return sqlcdb.New(s.db).CreateSession(ctx, sqlcdb.CreateSessionParams{
-		Token: token, UserID: userID, ExpiresAt: pgtype.Timestamptz{Time: until, Valid: true},
+		Token: token, ID: userID, ExpiresAt: pgtype.Timestamptz{Time: until, Valid: true},
 	})
+}
+
+type Space struct {
+	ID         int64
+	Name       string
+	IsPersonal bool
+}
+
+func (s *Store) Spaces(ctx context.Context, userID int64) ([]Space, error) {
+	rows, err := sqlcdb.New(s.db).SpacesForUser(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Space, len(rows))
+	for i, row := range rows {
+		out[i] = Space{ID: row.ID, Name: row.Name, IsPersonal: row.IsPersonal}
+	}
+	return out, nil
+}
+
+func (s *Store) SetSessionSpace(ctx context.Context, token string, userID, familyID int64) error {
+	n, err := sqlcdb.New(s.db).SetSessionSpace(ctx, sqlcdb.SetSessionSpaceParams{Token: token, UserID: userID, ActiveFamilyID: pgtype.Int8{Int64: familyID, Valid: true}})
+	if err == nil && n == 0 {
+		return ErrNotFound
+	}
+	return err
 }
 
 // SessionUser mengembalikan anggota beserta keluarganya. Dari sinilah familyID
@@ -197,8 +246,8 @@ func (s *Store) SessionUser(ctx context.Context, token string) (User, error) {
 		return User{}, err
 	}
 	return User{ID: row.ID, Name: row.Name, Email: row.Email.String, FirebaseUID: row.FirebaseUid.String,
-		EmailVerified: row.EmailVerifiedAt.Valid, FamilyID: row.FamilyID, FamilyName: row.FamilyName,
-		Kepala: row.Kepala}, nil
+		EmailVerified: row.EmailVerifiedAt.Valid, FamilyID: row.FamilyID.Int64, FamilyName: row.FamilyName,
+		SpaceName: row.FamilyName, IsPersonal: row.IsPersonal, Kepala: row.Kepala}, nil
 }
 
 func (s *Store) DeleteSession(ctx context.Context, token string) error {

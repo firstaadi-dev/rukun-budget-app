@@ -49,30 +49,41 @@ func (a *App) dashboard(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
+	alerts := perhatian(cards)
+	var limitAlerts []Perhatian
+	for _, alert := range alerts {
+		if alert.PayablePlain == "" {
+			limitAlerts = append(limitAlerts, alert)
+		}
+	}
 	subs, err := a.store.Subscriptions(ctx, family(r), true)
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
-	for i := range subs {
-		subs[i].Amount = Format(subs[i].AmountMinor, subs[i].Currency)
-		subs[i].NextLabel = tanggalPendek(subs[i].NextDate.Time)
+	parties, err := a.store.Parties(ctx, family(r))
+	if err != nil {
+		a.fail(w, r, err)
+		return
 	}
-	if len(subs) > 4 {
-		subs = subs[:4]
+	insight, err := a.spendingInsight(r, p, f.PeriodStartDay)
+	if err != nil {
+		a.fail(w, r, err)
+		return
 	}
 
 	a.render(w, r, "dashboard.html", map[string]any{
-		"Cards":         cards,
-		"Perhatian":     perhatian(cards),
-		"Title":         "Beranda",
-		"Nav":           "dashboard",
-		"Today":         tanggalPanjang(a.today()),
-		"Summary":       summarize(wallets, rates, a.base),
-		"Wallets":       viewWallets(wallets),
-		"Recent":        viewTxs(txs, a.today()),
-		"Breakdown":     breakdown(spend, rates, a.base, p.Label),
-		"Budgets":       budgetRows(cats, spend, rates, a.base),
-		"Subscriptions": subs,
+		"Cards":               cards,
+		"Perhatian":           limitAlerts,
+		"Title":               "Beranda",
+		"Nav":                 "dashboard",
+		"Today":               tanggalPanjang(a.today()),
+		"Summary":             summarize(wallets, rates, a.base),
+		"Wallets":             viewWallets(wallets),
+		"Recent":              viewTxs(txs, a.today()),
+		"Breakdown":           breakdown(spend, rates, a.base, p.Label),
+		"Budgets":             budgetRows(cats, spend, rates, a.base),
+		"UpcomingLiabilities": upcomingLiabilities(cards, subs, parties, a.today()),
+		"SpendingInsight":     insight,
 	})
 }

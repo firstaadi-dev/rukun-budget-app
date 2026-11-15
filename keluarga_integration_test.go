@@ -91,14 +91,14 @@ func TestAccountFamilyFlow(t *testing.T) {
 	r := httptest.NewRequest(http.MethodGet, "http://rukun.test/", nil)
 	r.AddCookie(firstCookie)
 	h.ServeHTTP(w, r)
-	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/mulai" {
-		t.Fatalf("unlinked root: %d %s", w.Code, w.Header().Get("Location"))
+	if w.Code != http.StatusOK {
+		t.Fatalf("new account did not open its private space: %d %s", w.Code, w.Body.String())
 	}
 	created := post("/mulai/buat", url.Values{"nama": {"Keluarga Flow"}}, firstCookie)
 	if created.Code != http.StatusSeeOther || created.Header().Get("Location") != "/" {
 		t.Fatalf("create family: %d %s", created.Code, created.Body.String())
 	}
-	u, err := store.FirebaseUser(ctx, firstUID)
+	u, err := store.SessionUser(ctx, firstToken)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func TestAccountFamilyFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer pool.Exec(ctx, `DELETE FROM families WHERE id = $1`, f.ID)
-	if !u.Kepala {
+	if !u.Kepala || u.IsPersonal {
 		t.Fatal("creator is not family head")
 	}
 	var billingOwner int64
@@ -159,16 +159,18 @@ func TestAccountFamilyFlow(t *testing.T) {
 	if joined.Code != http.StatusSeeOther || joined.Header().Get("Location") != "/" {
 		t.Fatalf("join: %d %s", joined.Code, joined.Body.String())
 	}
-	u2, err := store.FirebaseUser(ctx, secondUID)
-	if err != nil || u2.FamilyID != f.ID {
-		t.Fatalf("joined user: %+v %v", u2, err)
+	u2, err := store.SessionUser(ctx, secondToken)
+	if err != nil || u2.FamilyID != f.ID || u2.IsPersonal {
+		t.Fatalf("joined user's active shared space: %+v %v", u2, err)
 	}
 	if err := store.JoinFamily(ctx, u2.ID, f.SignupCode, "Bima"); !errors.Is(err, ErrAlreadyLinked) {
 		t.Fatalf("second join: %v", err)
 	}
-	if _, err := store.CreateFamilyForUser(ctx, u2.ID, "Another", newSignupCode()); !errors.Is(err, ErrAlreadyLinked) {
-		t.Fatalf("second family: %v", err)
+	secondFamily, err := store.CreateFamilyForUser(ctx, u2.ID, "Another", newSignupCode())
+	if err != nil {
+		t.Fatalf("creating another shared space: %v", err)
 	}
+	defer pool.Exec(ctx, `DELETE FROM families WHERE id = $1`, secondFamily.ID)
 	login := post("/masuk", url.Values{"email": {secondEmail}, "sandi": {"rahasia-aman-123"}}, nil)
 	if login.Code != http.StatusSeeOther || login.Header().Get("Location") != "/" {
 		t.Fatalf("account login: %d %s", login.Code, login.Body.String())
@@ -255,7 +257,7 @@ func TestAccountFamilyFlow(t *testing.T) {
 		t.Fatalf("future expense counted: %+v %v", currentSpend, err)
 	}
 	for _, tc := range []struct{ path, want string }{
-		{"/", "Tersisa <strong>Rp30.000</strong>"},
+		{"/", "Rp30.000"},
 		{"/laporan", "Rp20.000"},
 		{"/transaksi/ekspor?periode=semua&kategori=Belanja", "'=HYPERLINK"},
 	} {

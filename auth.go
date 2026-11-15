@@ -228,19 +228,10 @@ func (a *App) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u.EmailVerified = true
-	// Diperiksa sesudah sandinya cocok, bukan sebelum. Pesannya spesifik, dan
-	// yang spesifik hanya boleh terbaca oleh orang yang memang pemilik akunnya
-	// — kalau tidak, ia jadi cara menebak nama anggota keluarga lain.
-	if u.Disabled {
-		a.loginFailed(key)
-		a.renderAuth(w, r, "masuk.html", form,
-			"Akses akun ini sudah dicabut oleh kepala keluarga.")
-		return
-	}
 	a.loginSucceeded(key)
 	dest := "/"
-	if u.FamilyID == 0 {
-		dest = "/mulai"
+	if invite, err := r.Cookie(pendingInviteCookie); err == nil && invite.Value != "" {
+		dest = "/ruang"
 	}
 	a.startSession(w, r, u.ID, dest)
 }

@@ -217,7 +217,7 @@ $('[data-voice-search]')?.addEventListener('click', () => { const Speech = windo
 let installPrompt;
 window.addEventListener('beforeinstallprompt', event => { event.preventDefault(); installPrompt = event; $$('[data-install-pwa]').forEach(button => button.hidden = false); });
 $$('[data-install-pwa]').forEach(button => button.addEventListener('click', async () => { if (!installPrompt) return; await installPrompt.prompt(); installPrompt = null; button.hidden = true; }));
-function connectionStatus() { const online = navigator.onLine; document.body.classList.toggle('offline', !online); $$('[data-connection-label]').forEach(label => { label.textContent = online ? (label.closest('.footer-summary') ? 'Siap dibagikan' : 'Online') : 'Offline'; }); const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone; const status = $('[data-pwa-status]'); if (status) status.textContent = `${installed ? 'Terpasang di layar utama' : 'Dibuka melalui browser'} · ${online ? 'Online' : 'Offline'}`; }
+function connectionStatus() { const online = navigator.onLine; document.body.classList.toggle('offline', !online); $$('[data-connection-label]').forEach(label => { label.textContent = online ? (label.dataset.onlineLabel || (label.closest('.footer-summary') ? 'Siap dicatat' : 'Online')) : 'Offline'; }); const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone; const status = $('[data-pwa-status]'); if (status) status.textContent = `${installed ? 'Terpasang di layar utama' : 'Dibuka melalui browser'} · ${online ? 'Online' : 'Offline'}`; }
 window.addEventListener('online', connectionStatus); window.addEventListener('offline', connectionStatus); window.addEventListener('appinstalled', connectionStatus); connectionStatus();
 // Poll a database revision; never replace a form while someone is entering data.
 if (document.body.dataset.family && document.body.dataset.revision && !document.body.classList.contains('in-sheet')) {
@@ -238,7 +238,7 @@ if (document.body.dataset.family && document.body.dataset.revision && !document.
 $('[data-dismiss-debt-note]')?.addEventListener('click', event => { event.currentTarget.closest('[data-debt-note]').hidden = true; });
 
 // Register after receipt preparation so a deferred upload never locks the form.
-$$('form.ledger-form').forEach(form => {
+$$('form[method="post"]').forEach(form => {
  const buttons = $$('button[type="submit"],button:not([type])', form);
  const restore = () => { delete form.dataset.submitting; form.removeAttribute('aria-busy'); buttons.forEach(button => { if (button.dataset.submitLabel) { button.disabled = false; button.innerHTML = button.dataset.submitLabel; delete button.dataset.submitLabel; } }); };
  form.addEventListener('submit', event => {
