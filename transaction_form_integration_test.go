@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"os/exec"
 	"strconv"
 	"strings"
 	"testing"
@@ -130,6 +131,19 @@ func TestTransactionFormsAndWalletlessDebtEdits(t *testing.T) {
 			t.Errorf("%s tanpa dompet: %v", kind, err)
 		}
 	}
+	t.Run("first_wallet_returns_to_entry", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		app.txForm(w, request(http.MethodGet, "/transaksi/baru?jenis=income", 0, nil))
+		dest := w.Header().Get("Location")
+		if w.Code != http.StatusSeeOther || !strings.HasPrefix(dest, "/dompet/baru?kembali=") {
+			t.Fatalf("first entry redirect: %d %s", w.Code, dest)
+		}
+		w = httptest.NewRecorder()
+		app.walletCreate(w, request(http.MethodPost, dest, 0, url.Values{"jenis": {"cash"}, "nama": {"Pertama"}, "mata_uang": {"IDR"}, "saldo_awal": {"0"}}))
+		if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/transaksi/baru?jenis=income" {
+			t.Fatalf("wallet return: %d %s", w.Code, w.Body.String())
+		}
+	})
 	fromID, err := s.CreateWallet(ctx, f.ID, Wallet{Name: "Sumber", Type: "cash", Currency: "IDR", InitialMinor: 1_000_000})
 	if err != nil {
 		t.Fatal(err)
@@ -138,6 +152,27 @@ func TestTransactionFormsAndWalletlessDebtEdits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Run("primary_wallet_and_sheet", func(t *testing.T) {
+		primary, err := s.CreateWallet(ctx, f.ID, Wallet{Name: "Utama", Type: "ewallet", Currency: "IDR", InitialMinor: 1_000_000, IsPrimary: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := httptest.NewRecorder()
+		app.txForm(w, request(http.MethodGet, "/transaksi/baru?sheet=1&kembali=%2Fanggaran", 0, nil))
+		for _, want := range []string{fmt.Sprintf(`value="%d" data-name="Utama"`, primary), `&amp;sheet=1`, `kembali=%2Fanggaran`} {
+			if !strings.Contains(w.Body.String(), want) {
+				t.Errorf("missing %s", want)
+			}
+		}
+		if strings.Contains(w.Body.String(), `target="_top"`) {
+			t.Error("validation must stay in the sheet")
+		}
+		w = httptest.NewRecorder()
+		app.txForm(w, request(http.MethodGet, "/transaksi/baru?jenis=transfer&ke="+strconv.FormatInt(primary, 10), 0, nil))
+		if !strings.Contains(w.Body.String(), `data-symbol="Rp" selected>Utama`) {
+			t.Error("payment destination was replaced")
+		}
+	})
 	for kind := range kindHutangPiutang {
 		t.Run("change_wallet_"+kind, func(t *testing.T) {
 			before, err := s.Wallet(ctx, f.ID, fromID)
@@ -202,9 +237,65 @@ func TestTransactionFormsAndWalletlessDebtEdits(t *testing.T) {
 		if w.Code != http.StatusSeeOther {
 			t.Fatalf("save transfer: status %d, body %s", w.Code, w.Body.String())
 		}
+		redirect, _ := url.Parse(w.Header().Get("Location"))
+		if redirect.Query().Get("tersimpan") == "" {
+			t.Error("saved transfer has no confirmation")
+		}
 		transfers, err := s.Transactions(ctx, f.ID, TxFilter{Kinds: []string{"transfer"}})
 		if err != nil || len(transfers) != 1 || transfers[0].WalletID != fromID || transfers[0].ToWalletID != toID || transfers[0].AmountMinor != 50_000 || transfers[0].AmountInMino != 3 {
 			t.Fatalf("saved transfer: %+v, %v", transfers, err)
 		}
 	})
+	t.Run("category_return", func(t *testing.T) {
+		path := "/kategori/baru?kembali=" + url.QueryEscape("/transaksi/baru?jenis=expense")
+		w := httptest.NewRecorder()
+		app.categoryCreate(w, request(http.MethodPost, path, 0, url.Values{"jenis": {"expense"}, "nama": {"Kategori Uji"}}))
+		dest, err := url.Parse(w.Header().Get("Location"))
+		if err != nil || w.Code != http.StatusSeeOther || dest.Path != "/transaksi/baru" || dest.Query().Get("kategori") != "Kategori Uji" {
+			t.Fatalf("category return: %d %s", w.Code, w.Header().Get("Location"))
+		}
+		w = httptest.NewRecorder()
+		app.categoryCreate(w, request(http.MethodPost, "/kategori/baru?kembali=https://example.org", 0, url.Values{"jenis": {"expense"}, "nama": {"Kategori Lain"}}))
+		if w.Header().Get("Location") != "/kategori" {
+			t.Error("external category return accepted")
+		}
+	})
+	t.Run("future_expense_moved_to_today", func(t *testing.T) {
+		wallet, err := s.Wallet(ctx, f.ID, fromID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		future := Tx{Kind: "expense", Date: s.today().AddDate(0, 0, 1), WalletID: fromID, WalletCur: "IDR", AmountMinor: wallet.BalanceMinor + 100, Category: "Belanja"}
+		id, err := s.CreateTx(ctx, f.ID, future, u.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer s.DeleteTx(ctx, f.ID, id)
+		future.Date = s.today()
+		if err := app.checkBalance(request(http.MethodPost, "/transaksi/1/ubah", id, nil), future, id); err == nil {
+			t.Error("future expense was incorrectly added back to today's balance")
+		}
+		future.AmountMinor = wallet.BalanceMinor
+		if err := app.checkBalance(request(http.MethodPost, "/transaksi/1/ubah", id, nil), future, id); err != nil {
+			t.Errorf("valid expense rejected: %v", err)
+		}
+	})
+	if python := os.Getenv("UX_BROWSER_PYTHON"); python != "" {
+		if _, err := pool.Exec(ctx, `UPDATE users SET email_verified_at=now() WHERE id=$1`, userID); err != nil {
+			t.Fatal(err)
+		}
+		token := newSignupCode()
+		if err := s.CreateSession(ctx, token, userID, time.Now().Add(time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+		defer s.DeleteSession(ctx, token)
+		server := httptest.NewServer(app.routes())
+		defer server.Close()
+		cmd := exec.Command(python, "scripts/ux_flow_test.py", server.URL, token)
+		if output, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("browser flows: %v\n%s", err, output)
+		} else {
+			t.Log(string(output))
+		}
+	}
 }

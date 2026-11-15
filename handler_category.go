@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 )
@@ -66,11 +67,18 @@ func (a *App) renderCategoryForm(w http.ResponseWriter, r *http.Request, id int6
 		action = "/kategori/" + strconv.FormatInt(id, 10) + "/ubah"
 		title = "Ubah Kategori"
 	}
+	back := "/kategori"
+	if id == 0 {
+		if dest := localReturnURL(r, r.URL.Query().Get("kembali")); dest != "" {
+			action += "?kembali=" + url.QueryEscape(dest)
+			back = dest
+		}
+	}
 	if errMsg != "" {
 		w.WriteHeader(http.StatusUnprocessableEntity)
 	}
 	a.render(w, r, "kategori_form.html", map[string]any{
-		"Title": title, "Nav": "kategori", "Back": "/kategori",
+		"Title": title, "Nav": "kategori", "Back": back,
 		"Action": action, "ID": id, "Form": f, "Error": errMsg,
 		"Kinds": []struct{ Value, Label string }{
 			{"expense", "Pengeluaran"}, {"income", "Pemasukan"},
@@ -106,7 +114,15 @@ func (a *App) categoryCreate(w http.ResponseWriter, r *http.Request) {
 		a.renderCategoryForm(w, r, 0, f, "Kategori dengan nama itu sudah ada.")
 		return
 	}
-	http.Redirect(w, r, "/kategori", http.StatusSeeOther)
+	to := "/kategori"
+	if back := localReturnURL(r, r.URL.Query().Get("kembali")); back != "" {
+		dest, _ := url.Parse(back)
+		q := dest.Query()
+		q.Set("kategori", name)
+		dest.RawQuery = q.Encode()
+		to = dest.String()
+	}
+	http.Redirect(w, r, to, http.StatusSeeOther)
 }
 
 func (a *App) categoryUpdate(w http.ResponseWriter, r *http.Request) {

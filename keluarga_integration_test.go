@@ -255,7 +255,7 @@ func TestAccountFamilyFlow(t *testing.T) {
 		t.Fatalf("future expense counted: %+v %v", currentSpend, err)
 	}
 	for _, tc := range []struct{ path, want string }{
-		{"/", "Sisa Rp30.000"},
+		{"/", "Tersisa <strong>Rp30.000</strong>"},
 		{"/laporan", "Rp20.000"},
 		{"/transaksi/ekspor?periode=semua&kategori=Belanja", "'=HYPERLINK"},
 	} {

@@ -45,7 +45,7 @@
         <label for="harga" class="text-muted small">Harga per {{.Inv.UnitLabel}}</label>
         <div class="input-affix">
           <span class="affix">{{symbol .Inv.Currency}}</span>
-          <input class="input" id="harga" name="harga" inputmode="decimal" pattern="[0-9.,]*"
+          <input class="input" id="harga" name="harga" inputmode="decimal" data-desimal="{{priceDecimals .Inv.Currency}}" pattern="[0-9.,]*"
                  title="Hanya angka, titik, dan koma" value="{{.HargaForm.harga}}">
         </div>
       </span>

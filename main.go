@@ -413,9 +413,10 @@ var tmplFuncs = template.FuncMap{
 		}
 		return p.To.AddDate(0, 0, -1).Format(formatTanggal)
 	},
-	"symbol": Symbol,
-	"lower":  strings.ToLower,
-	"neg":    func(n int) int { return -n },
+	"symbol":        Symbol,
+	"priceDecimals": func(cur string) int { return int(Exp(cur)) + 4 },
+	"lower":         strings.ToLower,
+	"neg":           func(n int) int { return -n },
 	// dict merakit map untuk mengoper beberapa nilai ke satu blok template.
 	"dict": func(kv ...any) map[string]any {
 		m := make(map[string]any, len(kv)/2)

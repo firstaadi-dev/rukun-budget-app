@@ -49,6 +49,57 @@ const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 const curOf = (sel) => sel.selectedOptions[0]?.dataset.currency || 'IDR';
 const symOf = (sel) => sel.selectedOptions[0]?.dataset.symbol || '';
 
+// Scope drafts to account, tab and transaction; never persist receipts or passwords.
+(() => {
+  if (!document.body.dataset.user || !document.body.dataset.family) return;
+  const form = $('.ledger-form[data-kind]');
+  const edited = $('[data-after-edit][data-tx-detail]');
+  const key = `rukun-draft:${document.body.dataset.family}:${document.body.dataset.user}:${form?.dataset.editId || edited?.dataset.txDetail || '0'}`;
+  const params = new URLSearchParams(location.search);
+  const clear = () => { try { sessionStorage.removeItem(key); } catch {} };
+  if ($('[data-saved-transaction]') || edited) {
+    clear();
+    const url = new URL(location.href); url.searchParams.delete('tersimpan');
+    if (window === window.top) history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+  }
+  $$('form[action="/keluar"]').forEach(logout => logout.addEventListener('submit', () => {
+    try { Object.keys(sessionStorage).filter(key => key.startsWith('rukun-draft:')).forEach(key => sessionStorage.removeItem(key)); } catch {}
+  }));
+  if (!form) return;
+  let draft;
+  try { draft = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch {}
+  if (draft?.fields && typeof draft.fields === 'object' && !$('[role="alert"]') && !params.has('ke') && !params.has('nominal')) {
+    const fields = draft.fields;
+    const shared = ['dompet', 'tanggal', 'jam', 'pencatat', 'catatan'];
+    if (draft.kind !== form.dataset.kind) {
+      const amount = fields.nominal || fields.nominal_keluar;
+      draft.fields = Object.fromEntries(shared.filter(name => name in fields).map(name => [name, fields[name]]));
+      if (amount) draft.fields[form.dataset.kind === 'transfer' ? 'nominal_keluar' : 'nominal'] = amount;
+    }
+    for (const control of form.elements) {
+      if (control.type === 'file' || !(control.name in draft.fields) || (control.name === 'kategori' && params.has('kategori'))) continue;
+      const value = draft.fields[control.name];
+      if (control.type === 'radio' || control.type === 'checkbox') control.checked = control.value === value;
+      else if (control.tagName !== 'SELECT' || [...control.options].some(option => option.value === value)) control.value = value;
+    }
+    const toggle = $('[data-installment-toggle]', form);
+    if (toggle && draft.fields.mode) {
+      toggle.checked = true;
+      const fields = $('.installment-fields', form); fields.hidden = false; fields.closest('.installment-card').hidden = false;
+      $$('input,select', fields).forEach(control => control.disabled = false);
+    }
+    const notice = $('[data-draft-notice]', form);
+    notice.hidden = false;
+    if (draft.receipt) $('span', notice).textContent = 'Isian dipulihkan. Pilih kembali lampiran struk.';
+  }
+  const save = () => {
+    const fields = Object.fromEntries([...new FormData(form)].filter(([, value]) => typeof value === 'string'));
+    try { sessionStorage.setItem(key, JSON.stringify({ kind: form.dataset.kind, fields, receipt: !!$('[type="file"]', form)?.files.length })); } catch {}
+  };
+  form.addEventListener('input', save); form.addEventListener('change', save); form.addEventListener('submit', save);
+  $('[data-discard-draft]', form)?.addEventListener('click', () => { clear(); location.reload(); });
+})();
+
 // ---------- tema tampilan ----------
 
 const themeChoices = $$('[data-theme-choice]');
@@ -157,6 +208,18 @@ function posisiSetelah(s, jumlah) {
 }
 
 $$('input[inputmode="decimal"]').forEach((el) => {
+  // A pasted full amount may use decimal dots; do not turn $1,234.56 into 123456.
+  el.addEventListener('paste', (event) => {
+    if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return;
+    const text = bersihkanAngka(event.clipboardData?.getData('text') || '');
+    if (!text) return;
+    const i = Math.max(text.lastIndexOf('.'), text.lastIndexOf(','));
+    const digits = text.length - i - 1, max = Number(el.dataset.desimal) || 2;
+    const decimal = i >= 0 && digits >= 1 && digits <= max && !(text[i] === '.' && digits === 3);
+    event.preventDefault();
+    el.value = decimal ? text.slice(0, i).replace(/[.,]/g, '') + ',' + text.slice(i + 1) : text.replace(/[.,]/g, '');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
   // Menghapus mundur tepat di belakang pemisah ribuan seharusnya menghapus
   // angkanya, bukan pemisahnya: pemisah itu kita yang menaruh, dan
   // menghilangkannya sendirian membuat tombol backspace terasa tidak berfungsi.
@@ -425,6 +488,8 @@ $$('input[inputmode="decimal"]').forEach((el) => {
   $('[data-rate-reset]', form)?.addEventListener('click', resetRate);
   customToggle?.addEventListener('change', () => {rateEl.readOnly=!customToggle.checked;if(!customToggle.checked)resetRate();else rateEl.focus();});
   syncPair();
+  // Preserve saved transfers; only fill an empty received amount on first load.
+  if (!inEl.value) recalc();
 })();
 
 // ---------- filter yang mengirim sendiri saat pilihannya berubah ----------

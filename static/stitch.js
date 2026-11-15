@@ -20,17 +20,27 @@
 
 function toast(message) { const el = $('.toast'); if (!el) return; el.textContent = message; el.hidden = false; clearTimeout(el.hideTimer); el.hideTimer = setTimeout(() => { el.hidden = true; }, 3500); }
 let dialogOpener = null;
-$$('[data-open-dialog]').forEach(button => button.addEventListener('click', () => {
+$$('[data-open-dialog]').forEach(button => button.addEventListener('click', event => {
  const dialog = document.getElementById(button.dataset.openDialog); if (!dialog) return;
+ if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+ event.preventDefault();
  dialogOpener = button;
- if (dialog.id === 'catat-dialog') { const frame = $('[data-catat-frame]', dialog); if (!frame.src) frame.src = '/transaksi/baru?jenis=expense&sheet=1'; }
+ if (dialog.id === 'catat-dialog') { const frame = $('[data-catat-frame]', dialog); if (!frame.src) frame.src = '/transaksi/baru?jenis=expense&sheet=1&kembali=' + encodeURIComponent(location.pathname + location.search); }
  if (dialog.id === 'notifications-dialog') loadNotifications();
  dialog.showModal();
 }));
 $$('[data-close-dialog]').forEach(button => button.addEventListener('click', () => button.closest('dialog')?.close()));
 $$('dialog').forEach(dialog => {
+ const heading = $('h4,h5,h6', dialog);
+ if (heading && !dialog.hasAttribute('aria-label') && !dialog.hasAttribute('aria-labelledby')) { heading.id ||= `${dialog.id}-title`; dialog.setAttribute('aria-labelledby', heading.id); }
  dialog.addEventListener('click', event => { if (event.target === dialog) { const rect = dialog.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close(); } });
  dialog.addEventListener('close', () => dialogOpener?.focus());
+});
+// Validation stays in the sheet; completed saves and onboarding return to the page.
+$('[data-catat-frame]')?.addEventListener('load', event => {
+ const frame = event.currentTarget;
+ if (!frame.contentWindow.location.pathname || frame.contentWindow.location.href === 'about:blank') return;
+ if (!frame.contentDocument.body.classList.contains('in-sheet')) location.assign(frame.contentWindow.location.href);
 });
 if (document.body.classList.contains('in-sheet')) $$('a').forEach(link => { if(link.closest('.seg')) { const url = new URL(link.href); url.searchParams.set('sheet', '1'); link.href = url.href; } else { link.target = '_top'; } });
 
@@ -226,3 +236,17 @@ if (document.body.dataset.family && document.body.dataset.revision && !document.
 }
 
 $('[data-dismiss-debt-note]')?.addEventListener('click', event => { event.currentTarget.closest('[data-debt-note]').hidden = true; });
+
+// Register after receipt preparation so a deferred upload never locks the form.
+$$('form.ledger-form').forEach(form => {
+ const buttons = $$('button[type="submit"],button:not([type])', form);
+ const restore = () => { delete form.dataset.submitting; form.removeAttribute('aria-busy'); buttons.forEach(button => { if (button.dataset.submitLabel) { button.disabled = false; button.innerHTML = button.dataset.submitLabel; delete button.dataset.submitLabel; } }); };
+ form.addEventListener('submit', event => {
+  if (event.defaultPrevented) return;
+  if (form.dataset.submitting) { event.preventDefault(); return; }
+  if (!navigator.onLine) { event.preventDefault(); toast('Koneksi terputus. Isian tetap di sini; simpan setelah tersambung kembali.'); return; }
+  form.dataset.submitting = 'true'; form.setAttribute('aria-busy', 'true');
+  buttons.forEach(button => { button.dataset.submitLabel = button.innerHTML; button.disabled = true; button.textContent = 'Menyimpan…'; });
+ });
+ window.addEventListener('pageshow', restore);
+});

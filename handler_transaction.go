@@ -312,8 +312,18 @@ func (a *App) txForm(w http.ResponseWriter, r *http.Request) {
 	}
 	if id != 0 {
 		f["mode"] = ""
+		if category := r.URL.Query().Get("kategori"); category != "" {
+			f["kategori"] = category
+		}
 	} else {
 		f["kembali"] = localReturnURL(r, r.Referer())
+		if source, err := url.Parse(f["kembali"]); err == nil && source.Path != "/" && source.Path != "/transaksi" && source.Path != "/dompet" && source.Path != "/anggaran" && source.Path != "/laporan" {
+			f["kembali"] = ""
+		}
+		if back := localReturnURL(r, r.URL.Query().Get("kembali")); back != "" {
+			f["kembali"] = back
+		}
+		f["kategori"] = r.URL.Query().Get("kategori")
 		f["jam"] = time.Now().In(a.loc).Format("15:04")
 		f["pencatat"] = strconv.FormatInt(userFrom(ctx).ID, 10)
 	}
@@ -351,8 +361,8 @@ func (a *App) renderTxForm(w http.ResponseWriter, r *http.Request, kind string, 
 		a.fail(w, r, err)
 		return
 	}
-	if len(wallets) == 0 && !kindHutangPiutang[kind] {
-		http.Redirect(w, r, "/dompet/baru", http.StatusSeeOther)
+	if !kindHutangPiutang[kind] && (len(wallets) == 0 || (kind == "transfer" && len(wallets) < 2)) {
+		http.Redirect(w, r, "/dompet/baru?kembali="+url.QueryEscape("/transaksi/baru?jenis="+kind), http.StatusSeeOther)
 		return
 	}
 
@@ -361,12 +371,23 @@ func (a *App) renderTxForm(w http.ResponseWriter, r *http.Request, kind string, 
 	if id == 0 && f["kembali"] != "" {
 		action += "&kembali=" + url.QueryEscape(f["kembali"])
 	}
+	if r.URL.Query().Get("sheet") == "1" {
+		action += "&sheet=1"
+	}
 	if kind == "transfer" {
 		title = "Transfer Antar Dompet"
 	}
 	if id != 0 {
 		action = "/transaksi/" + strconv.FormatInt(id, 10) + "/ubah"
 		title = "Ubah " + kindLabel[kind]
+	}
+	if id == 0 && f["dompet"] == "" && !kindHutangPiutang[kind] {
+		for _, wallet := range wallets {
+			if wallet.IsPrimary && strconv.FormatInt(wallet.ID, 10) != f["ke_dompet"] {
+				f["dompet"] = strconv.FormatInt(wallet.ID, 10)
+				break
+			}
+		}
 	}
 
 	data := map[string]any{
@@ -378,6 +399,13 @@ func (a *App) renderTxForm(w http.ResponseWriter, r *http.Request, kind string, 
 		"Modes": modeCicilan, "ModeLabel": modeLabel(f["mode"]),
 		"ModeHint": modeHint(f["mode"]), "CicilanMaks": cicilanMaks,
 	}
+	entry := "/transaksi/baru?jenis=" + kind
+	if id != 0 {
+		entry = "/transaksi/" + strconv.FormatInt(id, 10) + "/ubah"
+	} else if f["kembali"] != "" {
+		entry += "&kembali=" + url.QueryEscape(f["kembali"])
+	}
+	data["EntryURL"] = entry
 
 	// Dibaca ulang di sini, bukan dititipkan lewat f: form yang tergambar ulang
 	// setelah isian ditolak harus tetap menawarkan edit massal, dan f saat itu
@@ -398,16 +426,15 @@ func (a *App) renderTxForm(w http.ResponseWriter, r *http.Request, kind string, 
 	}
 
 	if kind == "transfer" {
-		if len(wallets) < 2 {
-			http.Redirect(w, r, "/dompet/baru", http.StatusSeeOther)
-			return
-		}
 		// Tanpa nilai awal, kedua dropdown akan menunjuk dompet pertama dan form
 		// terbuka dalam keadaan tidak valid (transfer ke diri sendiri). Lebih
 		// buruk lagi, skrip akan menganggapnya transfer sesama mata uang dan
 		// menyalin nominal keluar ke nominal diterima.
 		if f["dompet"] == "" {
 			f["dompet"] = strconv.FormatInt(wallets[0].ID, 10)
+			if f["dompet"] == f["ke_dompet"] {
+				f["dompet"] = strconv.FormatInt(firstOtherWallet(wallets, f["ke_dompet"]), 10)
+			}
 		}
 		if f["ke_dompet"] == "" || f["ke_dompet"] == f["dompet"] {
 			f["ke_dompet"] = strconv.FormatInt(firstOtherWallet(wallets, f["dompet"]), 10)
@@ -432,8 +459,7 @@ func (a *App) renderTxForm(w http.ResponseWriter, r *http.Request, kind string, 
 }
 
 // firstOtherWallet memilih dompet mana pun selain yang sudah jadi sumber,
-// diutamakan yang mata uangnya berbeda supaya form transfer lintas mata uang
-// langsung menampilkan kolom kurs.
+// diutamakan yang mata uangnya sama agar transfer biasa tidak memerlukan kurs.
 func firstOtherWallet(wallets []Wallet, fromID string) int64 {
 	var fallback int64
 	var fromCur string
@@ -450,7 +476,7 @@ func firstOtherWallet(wallets []Wallet, fromID string) int64 {
 		if fallback == 0 {
 			fallback = w.ID
 		}
-		if w.Currency != fromCur {
+		if w.Currency == fromCur {
 			return w.ID
 		}
 	}
@@ -692,7 +718,7 @@ func (a *App) checkBalance(r *http.Request, t Tx, excludeTxID int64) error {
 
 	after := wl.BalanceMinor - t.AmountMinor
 	if excludeTxID != 0 {
-		if old, err := a.store.Transaction(r.Context(), family(r), excludeTxID); err == nil && old.WalletID == wl.ID {
+		if old, err := a.store.Transaction(r.Context(), family(r), excludeTxID); err == nil && old.WalletID == wl.ID && !hari(old.Date).After(hari(a.today())) {
 			after += old.AmountMinor
 		}
 	}
@@ -738,7 +764,7 @@ func (a *App) txCreate(w http.ResponseWriter, r *http.Request) {
 		a.renderTxForm(w, r, kind, 0, f, err.Error())
 		return
 	}
-	_, err = a.store.CreateTxs(r.Context(), family(r), jadwal, userFrom(r.Context()).ID)
+	id, err := a.store.CreateTxs(r.Context(), family(r), jadwal, userFrom(r.Context()).ID)
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -747,6 +773,11 @@ func (a *App) txCreate(w http.ResponseWriter, r *http.Request) {
 	if to == "" {
 		to = "/transaksi"
 	}
+	dest, _ := url.Parse(to)
+	query := dest.Query()
+	query.Set("tersimpan", strconv.FormatInt(id, 10))
+	dest.RawQuery = query.Encode()
+	to = dest.String()
 	http.Redirect(w, r, to, http.StatusSeeOther)
 }
 

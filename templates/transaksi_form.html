@@ -1,6 +1,8 @@
 {{define "content"}}
 {{template "tx-kind-switch" .}}
-<form method="post" enctype="multipart/form-data" action="{{.Action}}" class="stack ledger-form {{if eq .Kind "transfer"}}transfer-form{{else}}expense-form{{end}}" {{if eq .Kind "transfer"}}id="transfer-form" data-rates="{{.RatesJSON}}" data-base="{{.Base}}" data-rate-updated="{{.RateUpdated}}"{{else if .IsDebt}}data-debt-form{{else}}data-amount-form{{end}} data-kind="{{.Kind}}" data-edit-id="{{.ID}}" {{if .InSheet}}target="_top"{{end}}>
+<form method="post" enctype="multipart/form-data" action="{{.Action}}" class="stack ledger-form {{if eq .Kind "transfer"}}transfer-form{{else}}expense-form{{end}}" {{if eq .Kind "transfer"}}id="transfer-form" data-rates="{{.RatesJSON}}" data-base="{{.Base}}" data-rate-updated="{{.RateUpdated}}"{{else if .IsDebt}}data-debt-form{{else}}data-amount-form{{end}} data-kind="{{.Kind}}" data-edit-id="{{.ID}}">
+ <p class="draft-notice" data-draft-notice role="status" hidden><span>Isian terakhir dipulihkan.</span><button type="button" class="linkish" data-discard-draft>Mulai baru</button></p>
+ {{if .Error}}<p class="hint">Isian tetap tersedia. Jika tadi melampirkan struk, pilih kembali berkasnya sebelum menyimpan.</p>{{end}}
  {{if eq .Kind "transfer"}}
  <section class="card transfer-pair">
  <div class="wallet-picker source-wallet">{{di "bank"}}<div><span class="card-kicker">Sumber Dana</span><strong data-wallet-name></strong><span class="small">Saldo: <span data-wallet-balance></span></span></div><select id="dompet" name="dompet" data-from aria-label="Dompet sumber">{{range .Wallets}}<option value="{{.ID}}" data-name="{{.Name}}" data-balance="{{.Balance}}" data-minor="{{.BalanceMinor}}" data-currency="{{.Currency}}" data-symbol="{{symbol .Currency}}" {{if eq $.Form.dompet (printf "%d" .ID)}}selected{{end}}>{{.Name}} — {{.Balance}}</option>{{end}}</select>{{template "icon-chev"}}</div>
@@ -45,7 +47,7 @@
  </section>
  {{end}}
  {{if or (eq .Kind "expense") (eq .Kind "income")}}
- <div class="field"><div class="sec-head"><label>Kategori {{.KindLabel}}</label><span class="small text-muted">{{len .Categories}} Kategori</span></div><div class="chips category-tiles">{{range .Categories}}<label class="chip"><input type="radio" name="kategori" value="{{.}}" required {{if eq $.Form.kategori .}}checked{{end}}><span class="tag"><span class="category-icon">{{di (categoryIcon .)}}</span><span>{{.}}</span></span></label>{{end}}<a class="category-more" href="/kategori/baru?jenis={{.Kind}}">{{di "plus"}}<span>Lainnya</span></a></div></div>
+ <div class="field"><div class="sec-head"><label id="category-label">Kategori {{.KindLabel}}</label><span class="small text-muted">{{len .Categories}} Kategori</span></div><div class="chips category-tiles" role="radiogroup" aria-labelledby="category-label">{{range .Categories}}<label class="chip"><input type="radio" name="kategori" value="{{.}}" required {{if eq $.Form.kategori .}}checked{{end}}><span class="tag"><span class="category-icon">{{di (categoryIcon .)}}</span><span>{{.}}</span></span></label>{{end}}<a class="category-more" href="/kategori/baru?jenis={{.Kind}}&kembali={{urlquery .EntryURL}}">{{di "plus"}}<span>Tambah kategori</span></a></div></div>
  {{end}}
  {{end}}
  <section class="card expense-context">{{template "date-time" .}}<details class="expense-recorder"><summary>Dicatat: <strong data-recorder-label>{{.User.Name}}</strong><span>Ubah</span></summary>{{template "recorder-picker" .}}</details></section>

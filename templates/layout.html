@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="/static/app.css?v={{.V}}">
 <link rel="stylesheet" href="/static/stitch.css?v={{.V}}">
 </head>
-<body data-base="{{.Base}}" data-family="{{.User.FamilyID}}" data-revision="{{.Revision}}" class="page-{{.Nav}}{{if and (eq .Nav "transaksi") .Back (not .Tx)}} transaction-entry{{end}}{{if .Back}} has-back{{end}}{{if .NoDock}} no-dock{{end}}{{if .InSheet}} in-sheet{{end}}">
+<body data-base="{{.Base}}" data-family="{{.User.FamilyID}}" data-user="{{.User.ID}}" data-revision="{{.Revision}}" class="page-{{.Nav}}{{if and (eq .Nav "transaksi") .Back (not .Tx)}} transaction-entry{{end}}{{if .Back}} has-back{{end}}{{if .NoDock}} no-dock{{end}}{{if .InSheet}} in-sheet{{end}}">
 <a class="skip-link" href="#main-content">Lewati ke konten</a>
 
 {{if .NoChrome}}
@@ -48,9 +48,10 @@
       <header class="stitch-header">
         {{if .Back}}<a href="{{.Back}}" class="header-button" aria-label="Kembali">{{if and (eq .Nav "transaksi") (not .Tx)}}×{{else}}{{template "icon-back"}}{{end}}</a>{{else if .HeaderBack}}<a href="{{.HeaderBack}}" class="header-button" aria-label="Kembali">{{template "icon-back"}}</a>{{else}}<a class="avatar-group" href="/pengaturan" aria-label="Keluarga">{{if .FamilyMembers}}{{range $i,$m := .FamilyMembers}}{{if lt $i 2}}{{template "member-avatar" $m}}{{end}}{{end}}{{else}}<span class="avatar">{{initials .Family}}</span>{{end}}</a>{{end}}
         <div class="header-titles"><strong>{{if eq .Nav "dashboard"}}{{.Family}}{{else if eq .Nav "transaksi"}}{{if .Back}}{{.Title}}{{else}}Transaksi Keluarga{{end}}{{else if eq .Nav "dompet"}}Dompet &amp; Rekening{{else if eq .Nav "anggaran"}}{{.Family}}{{else if eq .Nav "akun"}}Akun &amp; Pengaturan{{else}}{{.Title}}{{end}}</strong><span>{{if eq .Nav "dashboard"}}{{with .Now}}{{dateOnly .}}{{end}}{{else if and (eq .Nav "transaksi") (not .Back)}}<span class="status-dot"></span> <span data-connection-label>Online</span>{{else}}{{.Family}}{{end}}</span></div>
-        {{if and (eq .Nav "transaksi") .Back}}{{if .Tx}}<button type="button" class="header-button" data-share aria-label="Bagikan transaksi">{{di "share"}}</button><details class="menu"><summary class="header-button" aria-label="Menu transaksi">{{di "dots"}}</summary><div class="menu-pop card"><a href="/transaksi/{{.Tx.ID}}/ubah">Edit transaksi</a></div></details>{{else}}<span class="entry-connection" aria-label="Status koneksi"><span class="status-dot"></span></span>{{end}}{{else if eq .Nav "laporan"}}<a href="/transaksi/ekspor?periode={{.Period.Nilai}}" class="btn btn-secondary">{{di "download"}} Unduh CSV</a>{{else if .NoDock}}<a class="header-button" href="/transaksi?jenis={{if eq .Nav "hutang"}}hutang{{else}}invest_buy{{end}}" aria-label="Riwayat">{{di "history"}}</a>{{else if not .Back}}{{if eq .Nav "transaksi"}}<a class="header-button" href="/transaksi/ekspor?{{.ExportQuery}}" aria-label="Unduh CSV">{{di "download"}}</a>{{end}}<button type="button" class="header-button notification-trigger" data-open-dialog="notifications-dialog" aria-label="Tagihan dan pengingat">{{di "bell"}}</button>{{end}}
+        {{if and (eq .Nav "transaksi") .Back}}{{if .Tx}}<button type="button" class="header-button" data-share aria-label="Bagikan transaksi">{{di "share"}}</button><details class="menu"><summary class="header-button" aria-label="Menu transaksi">{{di "dots"}}</summary><div class="menu-pop card"><a href="/transaksi/{{.Tx.ID}}/ubah">Edit transaksi</a></div></details>{{else}}<span class="entry-connection" role="img" aria-label="Status koneksi"><span class="status-dot"></span></span>{{end}}{{else if eq .Nav "laporan"}}<a href="/transaksi/ekspor?periode={{.Period.Nilai}}" class="btn btn-secondary">{{di "download"}} Unduh CSV</a>{{else if .NoDock}}<a class="header-button" href="/transaksi?jenis={{if eq .Nav "hutang"}}hutang{{else}}invest_buy{{end}}" aria-label="Riwayat">{{di "history"}}</a>{{else if not .Back}}{{if eq .Nav "transaksi"}}<a class="header-button" href="/transaksi/ekspor?{{.ExportQuery}}" aria-label="Unduh CSV">{{di "download"}}</a>{{end}}<button type="button" class="header-button notification-trigger" data-open-dialog="notifications-dialog" aria-label="Tagihan dan pengingat">{{di "bell"}}</button>{{end}}
       </header>
 
+      {{if .SavedTxID}}<p class="banner saved-transaction" role="status" data-saved-transaction>Transaksi tersimpan. <a href="/transaksi/{{.SavedTxID}}">Lihat transaksi</a></p>{{end}}
       {{if .Error}}<p class="alert" role="alert">{{.Error}}</p>{{end}}
       {{template "content" .}}
     </main>
@@ -58,7 +59,7 @@
     <nav class="tabbar" aria-label="Navigasi utama">
       <a href="/" class="{{if eq .Nav "dashboard"}}on{{end}}" {{if eq .Nav "dashboard"}}aria-current="page"{{end}}>{{template "icon-home"}}<span>Beranda</span></a>
       <a href="/transaksi" class="{{if eq .Nav "transaksi"}}on{{end}}" {{if eq .Nav "transaksi"}}aria-current="page"{{end}}>{{di "receipt"}}<span>Transaksi</span></a>
-      <button type="button" class="catat-trigger" data-open-dialog="catat-dialog"><span class="catat-icon">{{di "plus"}}</span><span>Catat</span></button>
+      <a href="/transaksi/baru" class="catat-trigger" data-open-dialog="catat-dialog"><span class="catat-icon">{{di "plus"}}</span><span>Catat</span></a>
       <a href="/anggaran" class="{{if eq .Nav "anggaran"}}on{{end}}" {{if eq .Nav "anggaran"}}aria-current="page"{{end}}>{{di "pie"}}<span>Anggaran</span></a>
       <a href="/lainnya" class="{{if or (eq .Nav "lainnya") (eq .Nav "dompet") (eq .Nav "hutang") (eq .Nav "investasi") (eq .Nav "laporan") (eq .Nav "subscription") (eq .Nav "kategori") (eq .Nav "akun")}}on{{end}}" {{if eq .Nav "lainnya"}}aria-current="page"{{end}}>{{template "icon-menu"}}<span>Lainnya</span></a>
     </nav>
@@ -66,8 +67,8 @@
 {{end}}
 
 {{if not .NoChrome}}
-{{if and (eq .Nav "transaksi") (not .Back)}}<button type="button" class="btn btn-primary desktop-add-transaction" data-open-dialog="catat-dialog" aria-label="Tambah transaksi" title="Tambah transaksi">{{di "plus"}}</button>{{end}}
-<dialog id="catat-dialog" class="bottom-sheet"><div class="sheet-handle"></div><header class="sec-head"><h5>Catat Transaksi Bersama</h5><button type="button" class="header-button" data-close-dialog aria-label="Tutup">×</button></header><iframe title="Catat transaksi" data-catat-frame></iframe></dialog>
+{{if and (eq .Nav "transaksi") (not .Back)}}<a href="/transaksi/baru" class="btn btn-primary desktop-add-transaction" data-open-dialog="catat-dialog" aria-label="Tambah transaksi" title="Tambah transaksi">{{di "plus"}}</a>{{end}}
+<dialog id="catat-dialog" class="bottom-sheet" aria-labelledby="catat-title"><div class="sheet-handle"></div><header class="sec-head"><h5 id="catat-title">Catat Transaksi Bersama</h5><button type="button" class="header-button" data-close-dialog aria-label="Tutup">×</button></header><iframe title="Catat transaksi" data-catat-frame></iframe></dialog>
 <dialog id="notifications-dialog" class="bottom-sheet"><div class="sheet-handle"></div><header class="sec-head"><h5>Tagihan &amp; Pengingat</h5><button type="button" class="header-button" data-close-dialog aria-label="Tutup">×</button></header><div class="stack" data-notifications><p class="text-muted">Memuat tagihan…</p></div></dialog>
 <div class="toast" role="status" hidden></div><div class="update-banner" hidden><span>Catatan keluarga baru tersedia.</span><button class="btn btn-secondary" type="button" onclick="location.reload()">Perbarui</button></div>
 {{end}}
@@ -187,9 +188,9 @@
 {{define "tx-kind-switch"}}
 {{if not .ID}}
 <nav class="seg" aria-label="Jenis transaksi">
-  <a class="seg-opt{{if eq .Kind "expense"}} on{{end}}" href="/transaksi/baru?jenis=expense">Pengeluaran</a>
-  <a class="seg-opt{{if eq .Kind "income"}} on{{end}}" href="/transaksi/baru?jenis=income">Pemasukan</a>
-  <a class="seg-opt{{if eq .Kind "transfer"}} on{{end}}" href="/transaksi/baru?jenis=transfer">Transfer</a>
+  <a class="seg-opt{{if eq .Kind "expense"}} on{{end}}" href="/transaksi/baru?jenis=expense{{with .Form.kembali}}&kembali={{urlquery .}}{{end}}" {{if eq .Kind "expense"}}aria-current="page"{{end}}>Pengeluaran</a>
+  <a class="seg-opt{{if eq .Kind "income"}} on{{end}}" href="/transaksi/baru?jenis=income{{with .Form.kembali}}&kembali={{urlquery .}}{{end}}" {{if eq .Kind "income"}}aria-current="page"{{end}}>Pemasukan</a>
+  <a class="seg-opt{{if eq .Kind "transfer"}} on{{end}}" href="/transaksi/baru?jenis=transfer{{with .Form.kembali}}&kembali={{urlquery .}}{{end}}" {{if eq .Kind "transfer"}}aria-current="page"{{end}}>Transfer</a>
 </nav>
 {{end}}
 {{end}}

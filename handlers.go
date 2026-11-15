@@ -24,6 +24,9 @@ func (a *App) render(w http.ResponseWriter, r *http.Request, page string, data m
 	data["Family"] = u.FamilyName
 	data["Path"] = r.URL.Path
 	data["V"] = a.ver
+	if saved, _ := strconv.ParseInt(r.URL.Query().Get("tersimpan"), 10, 64); saved > 0 {
+		data["SavedTxID"] = saved
+	}
 	if err := a.designData(r, page, data); err != nil {
 		a.fail(w, r, err)
 		return

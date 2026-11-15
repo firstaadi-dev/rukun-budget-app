@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -126,6 +127,13 @@ func (a *App) walletForm(w http.ResponseWriter, r *http.Request) {
 func (a *App) renderWalletForm(w http.ResponseWriter, r *http.Request, id int64, f map[string]string, errMsg string) {
 	action := "/dompet/baru"
 	title := "Dompet Baru"
+	back := "/dompet"
+	if id == 0 {
+		if dest := localReturnURL(r, r.URL.Query().Get("kembali")); dest != "" {
+			action += "?kembali=" + url.QueryEscape(dest)
+			back = dest
+		}
+	}
 	if id != 0 {
 		action = "/dompet/" + strconv.FormatInt(id, 10) + "/ubah"
 		title = "Ubah Dompet"
@@ -134,7 +142,7 @@ func (a *App) renderWalletForm(w http.ResponseWriter, r *http.Request, id int64,
 		w.WriteHeader(http.StatusUnprocessableEntity)
 	}
 	a.render(w, r, "dompet_form.html", map[string]any{
-		"Title": title, "Nav": "dompet", "Back": "/dompet",
+		"Title": title, "Nav": "dompet", "Back": back,
 		"Action": action, "ID": id, "Form": f, "Error": errMsg,
 		"Types": walletTypes, "ProvidersJSON": jsonAttr(walletProviders), "Currencies": Currencies,
 	})
@@ -235,7 +243,11 @@ func (a *App) walletCreate(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	http.Redirect(w, r, "/dompet", http.StatusSeeOther)
+	to := localReturnURL(r, r.URL.Query().Get("kembali"))
+	if to == "" {
+		to = "/dompet"
+	}
+	http.Redirect(w, r, to, http.StatusSeeOther)
 }
 
 func (a *App) walletUpdate(w http.ResponseWriter, r *http.Request) {

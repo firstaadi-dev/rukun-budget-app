@@ -1,4 +1,5 @@
 {{define "content"}}
+{{if not .Wallets}}<p class="empty">Tambahkan dompet untuk mencatat pembayaran langganan. <a href="/dompet/baru?kembali=%2Fsubscription%2Fbaru">Tambah dompet</a></p>{{else}}
 <form method="post" action="{{if .ID}}/subscription/{{.ID}}/ubah{{else}}/subscription/baru{{end}}" class="stack ledger-form">
   <div class="field"><label for="nama">Nama</label><input class="input" id="nama" name="nama" required maxlength="60" value="{{.Form.nama}}" placeholder="Netflix"></div>
   <div class="field"><label for="dompet">Dompet</label><select class="input" id="dompet" name="dompet">{{range .Wallets}}<option value="{{.ID}}" {{if eq $.Form.dompet (printf "%d" .ID)}}selected{{end}}>{{.Name}} · {{.Currency}}</option>{{end}}</select></div>
@@ -9,4 +10,5 @@
   {{if .ID}}<label class="pilih-semua"><input type="checkbox" name="aktif" value="1" {{if .Active}}checked{{end}}> Langganan aktif</label>{{end}}
   <button class="btn btn-primary btn-block">Simpan</button>
 </form>
+{{end}}
 {{end}}
