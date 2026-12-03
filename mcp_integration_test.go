@@ -200,6 +200,15 @@ func TestMCPIntegration(t *testing.T) {
 	if status, _, _ := request("GET", "/mcp", nil, false, readToken, "https://example.test"); status != 403 {
 		t.Fatalf("cross-origin MCP status %d", status)
 	}
+	// Prod sits behind a proxy that connects over loopback with the public Host.
+	proxied, _ := http.NewRequestWithContext(ctx, "POST", issuer+"/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+	proxied.Host = "rukun.example"
+	proxied.Header.Set("Authorization", "Bearer "+readToken)
+	proxied.Header.Set("Content-Type", "application/json")
+	proxied.Header.Set("Accept", "application/json, text/event-stream")
+	if res, err := http.DefaultClient.Do(proxied); err != nil || res.StatusCode != 200 {
+		t.Fatalf("proxied MCP request: %v %v", res.Status, err)
+	}
 	read := connect(readToken)
 	tools, err := read.ListTools(ctx, nil)
 	if err != nil || len(tools.Tools) != 7 {

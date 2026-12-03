@@ -41,7 +41,9 @@ func (a *App) mcpHandler() http.Handler {
 	mcp.AddTool(server, mcpWriteTool("delete_transaction", "Delete one expense, income or transfer by ID. Requires write access.", true), a.mcpDeleteTransaction)
 
 	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },
-		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
+		// Proxy prod tersambung lewat loopback dengan Host publik; perlindungan DNS
+		// rebinding SDK menolaknya. Bearer token dan cek Origin di bawah sudah menjaganya.
+		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, DisableLocalhostProtection: true})
 	authorized := mcpauth.RequireBearerToken(a.verifyMCPToken, nil)(handler)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
