@@ -119,50 +119,49 @@ service ke `plan: starter` di `render.yaml`.
 | `HARGA_TWELVE_KEY` | tidak | Kunci [Twelve Data](https://twelvedata.com/pricing), sumber harga ketiga. Kosong berarti sumber itu mati. Lihat di bawah. |
 | `NAB_URL` | tidak | Sumber NAB reksadana. Default Infovesta; isi `off` untuk mematikan. |
 
-### Agent AI dan impor transaksi lewat MCP
+### Agent AI lewat MCP
 
-Di Rukun, pilih ruang tujuan, lalu buka **Pengaturan → Integrasi**. Buat
-koneksi dengan izin baca saja, tinjau impor, atau simpan impor otomatis. Untuk
-impor, tentukan ID sumber (misalnya `mutasi-bank`) dan satu dompet tujuan.
-Alamat server adalah `${APP_URL}/mcp` dengan transport Streamable HTTP.
-Client mengirim token dari Rukun sebagai
-`Authorization: Bearer <token>`. Token berlaku 90 hari dan dapat dicabut
-dari halaman Integrasi.
+Di Rukun, pilih ruang tujuan, lalu buka **Pengaturan → Integrasi** dan buat
+token dengan izin **baca saja** atau **baca dan tulis**. Alamat server adalah
+`${APP_URL}/mcp` dengan transport Streamable HTTP. Client mengirim token
+sebagai `Authorization: Bearer <token>`. Token berlaku 90 hari dan dapat
+dicabut dari halaman Integrasi.
 
+- `list_wallets` memberi ID, nama, jenis, provider, empat digit akhir, mata
+  uang, dan saldo tiap dompet. Agent memakainya untuk mencocokkan catatan
+  (misalnya email notifikasi BCA) ke dompet yang tepat.
+- `list_categories` memberi kategori pemasukan dan pengeluaran yang ada.
 - `list_transactions` membaca daftar dengan filter tanggal, dompet, jenis,
   kategori, atau pencarian. Kirim `next` dari respons sebagai `before` untuk
-  mengambil halaman berikutnya. Tanggal akhir pada `to` bersifat eksklusif.
-- `get_transaction`, `list_wallets`, dan `list_categories` membaca data ruang
-  yang diizinkan.
-- `get_import_settings` memberi agent ID sumber dan dompet yang dipilih user.
-  Atur sumber yang sesuai di sisi agent, misalnya file CSV mutasi yang user
-  pilih. Agent membaca baris dari sumber itu dan memanggil `submit_import`.
-  Rukun menerima data lewat tool ketika dipanggil.
-- `submit_import` menerima satu pemasukan atau pengeluaran per panggilan.
-  Pakai ID transaksi asli dari sumber yang stabil saat data dibaca ulang.
-  `amount_minor` adalah bilangan bulat dalam satuan terkecil mata uang,
-  misalnya `45000` untuk Rp45.000 atau `1250` untuk USD 12,50.
+  halaman berikutnya. Tanggal akhir pada `to` bersifat eksklusif. Pakai
+  pencarian untuk memastikan transaksi belum tercatat sebelum menambah.
+- `get_transaction` membaca satu transaksi.
+- `create_transaction`, `update_transaction`, dan `delete_transaction`
+  (izin tulis) mencatat, mengubah, dan menghapus pengeluaran, pemasukan, dan
+  transfer. Hutang piutang dan investasi tetap diubah dari aplikasi.
+  `update_transaction` mengganti semua isian, jadi ambil dulu dengan
+  `get_transaction`. Jenis transaksi tidak bisa diubah.
+
+`amount_minor` adalah bilangan bulat dalam satuan terkecil mata uang. IDR
+punya dua desimal, jadi Rp45.000 ditulis `4500000` dan USD 12,50 ditulis
+`1250`; `minor_digits` di `list_wallets` menyebut jumlah desimalnya. Saldo
+dan limit kartu kredit diperiksa sama seperti form di aplikasi.
 
 ```json
 {
-  "external_id": "mutasi-2026-12-03-0001",
   "kind": "expense",
   "date": "2026-12-03",
-  "currency": "IDR",
-  "amount_minor": 45000,
+  "time": "12:15",
+  "wallet_id": 3,
+  "amount_minor": 4500000,
   "category": "Makanan",
   "note": "Makan siang"
 }
 ```
 
-Kategori harus sudah ada untuk jenis transaksi tersebut, dan mata uang
-harus sesuai dompet. Dalam mode tinjau, buka antrean di halaman Integrasi
-untuk menyimpan atau menolak. Dalam mode otomatis, transaksi langsung
-disimpan jika lolos validasi. Pengiriman ulang untuk sumber dengan ID dan
-isi yang sama mengembalikan status yang sudah ada. Jika transaksi itu
-sudah dihapus, statusnya `deleted` dan impor ulang tidak membuat transaksi
-baru. ID yang sama dengan isi atau dompet yang berbeda ditolak agar
-transaksi lama dapat diperiksa.
+Transfer memakai `wallet_id` sebagai dompet asal, `to_wallet_id` sebagai
+tujuan, dan `admin_fee_minor` bila ada biaya. Untuk mata uang yang berbeda,
+isi juga `amount_in_minor`, yaitu nominal yang diterima dompet tujuan.
 
 ### Kalau harga pasar sering gagal
 

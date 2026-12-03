@@ -78,8 +78,12 @@ func TestMCPIntegration(t *testing.T) {
 		return id
 	}
 	wallet := makeWallet(familyID, "Wallet Utama")
+	savings := makeWallet(familyID, "Tabungan")
 	otherWallet := makeWallet(otherFamily, "Wallet Rahasia")
 	if err := store.EnsureCategory(ctx, familyID, "expense", "Belanja"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.EnsureCategory(ctx, familyID, "income", "Gaji"); err != nil {
 		t.Fatal(err)
 	}
 	privateTx, err := store.CreateTx(ctx, otherFamily, Tx{Kind: "expense", WalletID: otherWallet, WalletCur: "IDR", Category: "Belanja",
@@ -130,10 +134,9 @@ func TestMCPIntegration(t *testing.T) {
 		return res.StatusCode, res.Header, string(body)
 	}
 
-	makeConnection := func(label, mode, source string) string {
+	makeConnection := func(label, mode string) string {
 		t.Helper()
-		form := url.Values{"label": {label}, "mode": {mode}, "source": {source}, "wallet": {strconv.FormatInt(wallet, 10)},
-			"space_id": {strconv.FormatInt(familyID, 10)}}
+		form := url.Values{"label": {label}, "mode": {mode}, "space_id": {strconv.FormatInt(familyID, 10)}}
 		status, headers, body := request("POST", "/pengaturan/integrasi", form, true, "", issuer)
 		match := regexp.MustCompile(`id="mcp-token"[^>]+value="([A-Za-z0-9_-]{43})"`).FindStringSubmatch(body)
 		if status != 200 || headers.Get("Cache-Control") != "no-store" || len(match) != 2 {
@@ -184,8 +187,7 @@ func TestMCPIntegration(t *testing.T) {
 	}
 
 	if python := os.Getenv("UX_BROWSER_PYTHON"); python != "" {
-		cmd := exec.CommandContext(ctx, python, "scripts/mcp_flow_test.py", issuer, sessionCookie,
-			strconv.FormatInt(wallet, 10))
+		cmd := exec.CommandContext(ctx, python, "scripts/mcp_flow_test.py", issuer, sessionCookie)
 		cmd.Env = append(os.Environ(), "RUKUN_MCP_FIXTURE_SESSION="+session)
 		output, err := cmd.CombinedOutput()
 		if err != nil {
@@ -194,100 +196,54 @@ func TestMCPIntegration(t *testing.T) {
 		t.Log(string(output))
 	}
 
-	readToken := makeConnection("Read agent", "read", "")
+	readToken := makeConnection("Read agent", "read")
 	if status, _, _ := request("GET", "/mcp", nil, false, readToken, "https://example.test"); status != 403 {
 		t.Fatalf("cross-origin MCP status %d", status)
 	}
 	read := connect(readToken)
 	tools, err := read.ListTools(ctx, nil)
-	if err != nil || len(tools.Tools) != 6 {
+	if err != nil || len(tools.Tools) != 7 {
 		t.Fatalf("tools/list: %v, %v", tools, err)
 	}
 	var wallets mcpWalletList
 	decode(run(read, "list_wallets", struct{}{}, false), &wallets)
-	if len(wallets.Wallets) != 1 || wallets.Wallets[0].ID != wallet {
+	if len(wallets.Wallets) != 2 || wallets.Wallets[0].BalanceMinor != 100 || wallets.Wallets[0].MinorDigits != 2 {
 		t.Fatalf("wallet scope: %+v", wallets)
 	}
-	run(read, "get_transaction", map[string]int64{"id": privateTx}, true)
+	run(read, "get_transaction", mcpTxID{ID: privateTx}, true)
 	today := store.today().Format(time.DateOnly)
-	input := mcpImportInput{ExternalID: "row-1", Kind: "expense", Date: today, Currency: "IDR", AmountMinor: 55, Category: "Belanja"}
-	run(read, "submit_import", input, true)
+	expense := mcpTxInput{Kind: "expense", Date: today, WalletID: wallet, AmountMinor: 30, Category: "Belanja", Note: "kopi"}
+	run(read, "create_transaction", expense, true)
 
-	review := connect(makeConnection("Review agent", "review", "file-csv"))
-	var pending mcpImportResult
-	decode(run(review, "submit_import", input, false), &pending)
-	if pending.Status != "pending" || pending.TransactionID != nil {
-		t.Fatalf("review posted without approval: %+v", pending)
+	write := connect(makeConnection("Write agent", "write"))
+	var created mcpTx
+	decode(run(write, "create_transaction", expense, false), &created)
+	if created.ID == 0 || created.Wallet != "Wallet Utama" || created.Amount != "Rp0,30" || created.Category != "Belanja" {
+		t.Fatalf("create expense: %+v", created)
 	}
-	if status, _, body := request("GET", "/pengaturan/integrasi", nil, true, "", ""); status != 200 || !strings.Contains(body, "row-1") {
-		t.Fatalf("pending import absent from settings: %d", status)
+	run(write, "create_transaction", mcpTxInput{Kind: "income", Date: today, WalletID: savings, AmountMinor: 50, Category: "Gaji"}, false)
+	var transfer mcpTx
+	decode(run(write, "create_transaction", mcpTxInput{Kind: "transfer", Date: today, WalletID: wallet, ToWalletID: savings,
+		AmountMinor: 20, AdminFeeMinor: 2}, false), &transfer)
+	if transfer.AmountInMinor != 18 || transfer.AdminFeeMinor != 2 || transfer.ToWalletID != savings {
+		t.Fatalf("create transfer: %+v", transfer)
 	}
-	reviewPath := fmt.Sprintf("/pengaturan/integrasi/impor/%d", pending.ID)
-	if status, _, _ := request("POST", reviewPath, url.Values{"decision": {"approve"}}, true, "", issuer); status != 303 {
-		t.Fatalf("approval status %d", status)
-	}
-	var posted mcpImportResult
-	decode(run(review, "submit_import", input, false), &posted)
-	if posted.ID != pending.ID || posted.Status != "posted" || posted.TransactionID == nil {
-		t.Fatalf("approval was not reflected on retry: %+v", posted)
-	}
-	input.ExternalID = "row-2"
-	input.AmountMinor = 1
-	var rejected mcpImportResult
-	decode(run(review, "submit_import", input, false), &rejected)
-	if status, _, _ := request("POST", fmt.Sprintf("/pengaturan/integrasi/impor/%d", rejected.ID), url.Values{"decision": {"reject"}}, true, "", issuer); status != 303 {
-		t.Fatalf("rejection status %d", status)
-	}
-	decode(run(review, "submit_import", input, false), &rejected)
-	if rejected.Status != "rejected" || rejected.TransactionID != nil {
-		t.Fatalf("rejected import: %+v", rejected)
+	for _, bad := range []mcpTxInput{
+		{Kind: "expense", Date: today, WalletID: otherWallet, AmountMinor: 1, Category: "Belanja"}, // another space
+		{Kind: "expense", Date: today, WalletID: wallet, AmountMinor: 1, Category: "Tidak ada"},
+		{Kind: "debt_in", Date: today, WalletID: wallet, AmountMinor: 1},
+		{Kind: "expense", Date: today, WalletID: wallet, AmountMinor: 51, Category: "Belanja"}, // only 50 left
+	} {
+		run(write, "create_transaction", bad, true)
 	}
 
-	auto := connect(makeConnection("Auto agent", "auto", "bank-feed"))
-	input.ExternalID = "bank-1"
-	input.AmountMinor = 30
+	// Two individually affordable expenses must not both spend the remaining 50.
 	var wg sync.WaitGroup
 	results := make([]*mcp.CallToolResult, 2)
 	callErrors := make([]error, len(results))
 	for i := range results {
 		wg.Go(func() {
-			results[i], callErrors[i] = call(auto, "submit_import", input, false)
-		})
-	}
-	wg.Wait()
-	var first, retry mcpImportResult
-	for _, err := range callErrors {
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	decode(results[0], &first)
-	decode(results[1], &retry)
-	if first.Status != "posted" || first.ID != retry.ID || first.TransactionID == nil || retry.TransactionID == nil || *first.TransactionID != *retry.TransactionID {
-		t.Fatalf("concurrent retry created inconsistent entries: %+v, %+v", first, retry)
-	}
-	input.AmountMinor++
-	run(auto, "submit_import", input, true)
-	input.ExternalID = "bank-2"
-	run(auto, "submit_import", input, true) // Only 15 remains.
-	var page mcpTxPage
-	decode(run(read, "list_transactions", mcpTxFilter{Limit: 1}, false), &page)
-	if len(page.Transactions) != 1 || page.Next == nil {
-		t.Fatalf("pagination first page: %+v", page)
-	}
-	var next mcpTxPage
-	decode(run(read, "list_transactions", mcpTxFilter{Limit: 1, Before: page.Next}, false), &next)
-	if len(next.Transactions) != 1 || next.Next != nil || next.Transactions[0].ID == page.Transactions[0].ID {
-		t.Fatalf("pagination second page: %+v", next)
-	}
-
-	// Two individually affordable imports must not both spend the remaining balance.
-	input.AmountMinor = 10
-	for i := range results {
-		candidate := input
-		candidate.ExternalID = fmt.Sprintf("parallel-%d", i)
-		wg.Go(func() {
-			results[i], callErrors[i] = auto.CallTool(ctx, &mcp.CallToolParams{Name: "submit_import", Arguments: candidate})
+			results[i], callErrors[i] = write.CallTool(ctx, &mcp.CallToolParams{Name: "create_transaction", Arguments: expense})
 		})
 	}
 	wg.Wait()
@@ -301,16 +257,36 @@ func TestMCPIntegration(t *testing.T) {
 		}
 	}
 	if successes != 1 {
-		t.Fatalf("expected one affordable import, got %d", successes)
+		t.Fatalf("expected one affordable expense, got %d", successes)
 	}
-	if err := store.DeleteTx(ctx, familyID, *first.TransactionID); err != nil {
-		t.Fatal(err)
+
+	update := mcpTxUpdate{ID: created.ID, mcpTxInput: expense}
+	update.AmountMinor, update.Note = 35, "kopi susu"
+	var updated mcpTx
+	decode(run(write, "update_transaction", update, false), &updated)
+	if updated.ID != created.ID || updated.AmountMinor != 35 || updated.Note != "kopi susu" {
+		t.Fatalf("update: %+v", updated)
 	}
-	input.ExternalID, input.AmountMinor = "bank-1", 30
-	var deleted mcpImportResult
-	decode(run(auto, "submit_import", input, false), &deleted)
-	if deleted.Status != "deleted" || deleted.TransactionID != nil || deleted.ID != first.ID {
-		t.Fatalf("retry recreated a deleted transaction: %+v", deleted)
+	update.AmountMinor = 1000
+	run(write, "update_transaction", update, true) // exceeds balance
+	update.AmountMinor, update.Kind, update.Category = 35, "income", "Gaji"
+	run(write, "update_transaction", update, true) // kind is fixed
+	run(read, "update_transaction", update, true)
+	run(write, "update_transaction", mcpTxUpdate{ID: privateTx, mcpTxInput: expense}, true)
+
+	run(write, "delete_transaction", mcpTxID{ID: privateTx}, true)
+	run(write, "delete_transaction", mcpTxID{ID: transfer.ID}, false)
+	run(write, "get_transaction", mcpTxID{ID: transfer.ID}, true)
+
+	var page mcpTxPage
+	decode(run(read, "list_transactions", mcpTxFilter{Limit: 1}, false), &page)
+	if len(page.Transactions) != 1 || page.Next == nil {
+		t.Fatalf("pagination first page: %+v", page)
+	}
+	var next mcpTxPage
+	decode(run(read, "list_transactions", mcpTxFilter{Limit: 1, Before: page.Next}, false), &next)
+	if len(next.Transactions) != 1 || next.Transactions[0].ID == page.Transactions[0].ID {
+		t.Fatalf("pagination second page: %+v", next)
 	}
 
 	var readGrantID int64
@@ -337,7 +313,7 @@ func TestMCPIntegration(t *testing.T) {
 	if err := store.SetSessionSpace(ctx, session, otherID, familyID); err != nil {
 		t.Fatal(err)
 	}
-	memberToken := makeConnection("Member agent", "read", "")
+	memberToken := makeConnection("Member agent", "read")
 	if err := store.SetMemberActive(ctx, familyID, otherID, false); err != nil {
 		t.Fatal(err)
 	}

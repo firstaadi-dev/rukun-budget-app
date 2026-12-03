@@ -331,7 +331,11 @@ func (s *Store) DeleteSeries(ctx context.Context, familyID, seriesID int64) erro
 }
 
 func (s *Store) UpdateTx(ctx context.Context, familyID int64, t Tx) error {
-	rows, err := sqlcdb.New(s.db).UpdateTransaction(ctx, sqlcdb.UpdateTransactionParams{
+	return updateTx(ctx, s.db, familyID, t)
+}
+
+func updateTx(ctx context.Context, q sqlcdb.DBTX, familyID int64, t Tx) error {
+	rows, err := sqlcdb.New(q).UpdateTransaction(ctx, sqlcdb.UpdateTransactionParams{
 		OccurredOn: pgtype.Date{Time: t.Date, Valid: true}, WalletID: t.WalletID,
 		Currency: t.currencyKolom(), AmountMinor: t.AmountMinor, Category: t.Category,
 		ToWalletID: t.ToWalletID, AmountInMinor: t.AmountInMino, AdminFeeMinor: t.AdminFee,
