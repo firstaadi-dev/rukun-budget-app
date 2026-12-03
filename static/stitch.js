@@ -246,6 +246,11 @@ $$('form[method="post"]').forEach(form => {
   if (form.dataset.submitting) { event.preventDefault(); return; }
   if (!navigator.onLine) { event.preventDefault(); toast('Koneksi terputus. Isian tetap di sini; simpan setelah tersambung kembali.'); return; }
   form.dataset.submitting = 'true'; form.setAttribute('aria-busy', 'true');
+  const submitter = event.submitter;
+  // Disabled buttons are omitted from the form payload.
+  if (submitter?.name && buttons.includes(submitter)) {
+   form.addEventListener('formdata', ({ formData }) => formData.append(submitter.name, submitter.value), { once: true });
+  }
   buttons.forEach(button => { button.dataset.submitLabel = button.innerHTML; button.disabled = true; button.textContent = 'Menyimpan…'; });
  });
  window.addEventListener('pageshow', restore);

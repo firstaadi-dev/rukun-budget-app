@@ -9,6 +9,20 @@ import (
 	"time"
 )
 
+type txInputError string
+
+func (e txInputError) Error() string { return string(e) }
+
+func validateTxCategory(ctx context.Context, q sqlcdb.DBTX, familyID int64, kind, category string) error {
+	var exists bool
+	err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM categories WHERE family_id=$1 AND kind=$2 AND name=$3)`,
+		familyID, kind, category).Scan(&exists)
+	if err == nil && !exists {
+		return txInputError("Kategori belum dipilih.")
+	}
+	return err
+}
+
 // ---------- Transaction ----------
 
 type Tx struct {
@@ -239,6 +253,10 @@ func (s *Store) CreateTx(ctx context.Context, familyID int64, t Tx, userID int64
 // belakangan berarti sesaat ada baris bernomor urut tanpa rangkaian — keadaan
 // yang harus diizinkan constraint, lalu tidak pernah bisa dijaganya lagi.
 func (s *Store) CreateTxs(ctx context.Context, familyID int64, txs []Tx, userID int64) (int64, error) {
+	return s.createTxs(ctx, familyID, txs, userID, nil)
+}
+
+func (s *Store) createTxs(ctx context.Context, familyID int64, txs []Tx, userID int64, check *Tx) (int64, error) {
 	if len(txs) == 0 {
 		return 0, errors.New("Tidak ada transaksi untuk disimpan")
 	}
@@ -247,6 +265,19 @@ func (s *Store) CreateTxs(ctx context.Context, familyID int64, txs []Tx, userID 
 		return 0, err
 	}
 	defer dbtx.Rollback(context.WithoutCancel(ctx))
+
+	if check != nil {
+		if err := lockWallet(ctx, dbtx, familyID, check.WalletID); err != nil {
+			return 0, err
+		}
+		wallet, err := s.wallet(ctx, dbtx, familyID, check.WalletID)
+		if err != nil {
+			return 0, err
+		}
+		if err := checkWalletBalance(wallet, *check, Tx{}, s.today(), 0); err != nil {
+			return 0, err
+		}
+	}
 
 	var seriesID int64
 	if txs[0].SeriesKind != "" {

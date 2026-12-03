@@ -59,13 +59,27 @@ func (s *Store) SetMemberActive(ctx context.Context, familyID, id int64, aktif b
 	if !aktif {
 		waktu = pgtype.Timestamptz{Time: time.Now(), Valid: true}
 	}
-	rows, err := sqlcdb.New(s.db).SetMemberActive(ctx, sqlcdb.SetMemberActiveParams{
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(context.WithoutCancel(ctx))
+
+	rows, err := sqlcdb.New(tx).SetMemberActive(ctx, sqlcdb.SetMemberActiveParams{
 		DisabledAt: waktu, UserID: id, FamilyID: familyID,
 	})
-	if err == nil && rows == 0 {
+	if err != nil {
+		return err
+	}
+	if rows == 0 {
 		return ErrNotFound
 	}
-	return err
+	if !aktif {
+		if _, err := tx.Exec(ctx, "DELETE FROM mcp_connections WHERE user_id=$1 AND family_id=$2", id, familyID); err != nil {
+			return err
+		}
+	}
+	return tx.Commit(ctx)
 }
 
 // DeleteUserSessions memutus sesi anggota yang aktif pada satu ruang.

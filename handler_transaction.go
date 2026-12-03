@@ -627,12 +627,12 @@ func (a *App) readTx(r *http.Request, kind string) (Tx, map[string]string, error
 
 	if kind != "transfer" {
 		if kind == "expense" || kind == "income" {
-			known, err := a.store.CategoryNames(ctx, family(r), kind)
-			if err != nil {
+			if err := validateTxCategory(ctx, a.store.db, family(r), kind, t.Category); err != nil {
+				var invalid txInputError
+				if errors.As(err, &invalid) {
+					return t, f, invalid
+				}
 				return t, f, errors.New("Gagal membaca daftar kategori.")
-			}
-			if !slicesContains(known, t.Category) {
-				return t, f, errors.New("Kategori belum dipilih.")
 			}
 		} else {
 			t.Category = ""
@@ -751,27 +751,31 @@ func (a *App) checkBalance(r *http.Request, t Tx, excludeTxID int64) error {
 	if t.AddsBalance() {
 		return nil
 	}
-	// Bertanggal maju: belum menyentuh saldo hari ini, jadi belum ada yang bisa
-	// ditembusnya. Pemeriksaannya menyusul sendiri lewat transaksi berikutnya
-	// yang dicatat setelah tanggalnya lewat.
-	future := hari(t.Date).After(hari(a.today()))
-	if future && excludeTxID == 0 {
-		return nil
-	}
-
-	after, reserved := wl.BalanceMinor, wl.CicilanMendatangMinor
 	var old Tx
 	if excludeTxID != 0 {
 		old, err = a.store.Transaction(r.Context(), family(r), excludeTxID)
 		if err != nil {
 			return err
 		}
-		if old.WalletID == wl.ID {
-			if !hari(old.Date).After(hari(a.today())) {
-				after += old.AmountMinor
-			} else if old.SeriesKind == "cicil" {
-				reserved -= old.AmountMinor
-			}
+	}
+	return checkWalletBalance(wl, t, old, a.today(), excludeTxID)
+}
+
+func checkWalletBalance(wl Wallet, t, old Tx, today time.Time, excludeTxID int64) error {
+	if t.AddsBalance() {
+		return nil
+	}
+	// Transaksi bertanggal maju belum menyentuh saldo hari ini.
+	future := hari(t.Date).After(hari(today))
+	if future && excludeTxID == 0 {
+		return nil
+	}
+	after, reserved := wl.BalanceMinor, wl.CicilanMendatangMinor
+	if excludeTxID != 0 && old.WalletID == wl.ID {
+		if !hari(old.Date).After(hari(today)) {
+			after += old.AmountMinor
+		} else if old.SeriesKind == "cicil" {
+			reserved -= old.AmountMinor
 		}
 	}
 	if future {
@@ -785,14 +789,14 @@ func (a *App) checkBalance(r *http.Request, t Tx, excludeTxID int64) error {
 
 	if wl.IsCredit() {
 		if wl.HasLimit() && reserved-after > wl.LimitMinor {
-			return errors.New("Melebihi limit " + wl.Name + ". Sisa limit " +
+			return txInputError("Melebihi limit " + wl.Name + ". Sisa limit " +
 				Format(wl.SisaLimitMinor(), wl.Currency) + " dari " +
 				Format(wl.LimitMinor, wl.Currency) + ".")
 		}
 		return nil
 	}
 	if after < 0 {
-		return errors.New("Saldo " + wl.Name + " tidak cukup. Tersedia " + Format(wl.BalanceMinor, wl.Currency) + ".")
+		return txInputError("Saldo " + wl.Name + " tidak cukup. Tersedia " + Format(wl.BalanceMinor, wl.Currency) + ".")
 	}
 	return nil
 }
@@ -831,14 +835,15 @@ func (a *App) txCreate(w http.ResponseWriter, r *http.Request) {
 			jatuh.Date = a.today()
 		}
 	}
-	if err := a.checkBalance(r, jatuh, 0); err != nil {
-		f["kembali"] = localReturnURL(r, r.URL.Query().Get("kembali"))
-		a.renderTxForm(w, r, kind, 0, f, err.Error())
-		return
-	}
-	id, err := a.store.CreateTxs(r.Context(), family(r), jadwal, userFrom(r.Context()).ID)
+	id, err := a.store.createTxs(r.Context(), family(r), jadwal, userFrom(r.Context()).ID, &jatuh)
 	if err != nil {
-		a.fail(w, r, err)
+		var invalid txInputError
+		if errors.As(err, &invalid) {
+			f["kembali"] = localReturnURL(r, r.URL.Query().Get("kembali"))
+			a.renderTxForm(w, r, kind, 0, f, invalid.Error())
+		} else {
+			a.fail(w, r, err)
+		}
 		return
 	}
 	to := localReturnURL(r, r.URL.Query().Get("kembali"))

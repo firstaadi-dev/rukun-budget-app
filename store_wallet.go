@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	sqlcdb "github.com/firsta/rukun/internal/db"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -89,7 +91,11 @@ func (s *Store) Wallets(ctx context.Context, familyID int64) ([]Wallet, error) {
 }
 
 func (s *Store) Wallet(ctx context.Context, familyID, id int64) (Wallet, error) {
-	rows, err := sqlcdb.New(s.db).GetWallets(ctx, sqlcdb.GetWalletsParams{
+	return s.wallet(ctx, s.db, familyID, id)
+}
+
+func (s *Store) wallet(ctx context.Context, q sqlcdb.DBTX, familyID, id int64) (Wallet, error) {
+	rows, err := sqlcdb.New(q).GetWallets(ctx, sqlcdb.GetWalletsParams{
 		Today: pgtype.Date{Time: s.today(), Valid: true}, FamilyID: familyID, WalletID: id,
 	})
 	if err != nil {
@@ -105,6 +111,15 @@ func (s *Store) Wallet(ctx context.Context, familyID, id int64) (Wallet, error) 
 		SettlementDay: int(row.SettlementDay), PaymentDay: int(row.PaymentDay),
 		LimitMinor: row.CreditLimitMinor, BalanceMinor: row.BalanceMinor,
 		CicilanMendatangMinor: row.CicilanMendatangMinor}, nil
+}
+
+func lockWallet(ctx context.Context, q sqlcdb.DBTX, familyID, walletID int64) error {
+	var id int64
+	err := q.QueryRow(ctx, "SELECT id FROM wallets WHERE family_id=$1 AND id=$2 FOR NO KEY UPDATE", familyID, walletID).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return txInputError("Dompet tujuan sudah tidak tersedia.")
+	}
+	return err
 }
 
 func (s *Store) CreateWallet(ctx context.Context, familyID int64, w Wallet) (int64, error) {

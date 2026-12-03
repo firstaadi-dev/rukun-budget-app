@@ -196,6 +196,9 @@ func (a *App) purgeSessionsDaily(ctx context.Context) {
 		if err := a.store.PurgeSessions(ctx); err != nil {
 			log.Printf("purge sesi: %v", err)
 		}
+		if _, err := a.store.db.Exec(ctx, "DELETE FROM mcp_connections WHERE expires_at<=now()"); err != nil {
+			log.Printf("purge koneksi MCP: %v", err)
+		}
 		select {
 		case <-ctx.Done():
 			return
@@ -206,6 +209,7 @@ func (a *App) purgeSessionsDaily(ctx context.Context) {
 
 func (a *App) routes() http.Handler {
 	mux := http.NewServeMux()
+	a.mcpRoutes(mux)
 
 	mux.Handle("GET /static/", staticHandler())
 	// Service worker harus disajikan dari root: cakupannya mengikuti path file
@@ -327,6 +331,7 @@ func (a *App) routes() http.Handler {
 			r.Body = http.MaxBytesReader(w, r.Body, 4<<20)
 		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead &&
+			r.URL.Path != "/mcp" &&
 			!(strings.HasPrefix(r.URL.Path, "/admin/") && strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ")) && !sameOrigin(r) {
 			http.Error(w, "Permintaan ditolak: asal halaman tidak cocok.", http.StatusForbidden)
 			return

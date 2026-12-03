@@ -1,0 +1,49 @@
+{{define "content"}}
+<div class="stack-lg">
+  {{if .MCPError}}<p class="alert" role="alert">{{.MCPError}}</p>{{end}}
+  {{if .Status}}<p class="banner" role="status">{{.Status}}</p>{{end}}
+  {{if .Token}}
+  <section class="card stack-sm">
+    <h4>Token koneksi baru</h4>
+    <label>Token MCP<input id="mcp-token" class="input" readonly spellcheck="false" autocomplete="off" value="{{.Token}}"></label>
+    <button type="button" class="btn btn-secondary" data-copy="mcp-token">Salin token</button>
+    <p class="hint">Salin sekarang dan simpan sebagai rahasia. Token ini hanya ditampilkan sekali.</p>
+  </section>
+  {{end}}
+  <section class="card stack-sm">
+    <h4>Koneksi MCP</h4>
+    <p>Hubungkan agent ke ruang <strong>{{.SpaceName}}</strong>.</p>
+    <label>Alamat server<input class="input" readonly value="{{.Endpoint}}"></label>
+    <form method="post" action="/pengaturan/integrasi" class="stack-sm">
+      <input type="hidden" name="space_id" value="{{.User.FamilyID}}">
+      <label>Nama koneksi<input class="input" name="label" maxlength="100" required value="{{.FormLabel}}"></label>
+      <div class="field"><label for="mcp-mode">Izin</label><select id="mcp-mode" class="input" name="mode"><option value="read">Baca transaksi</option><option value="review" {{if eq .FormMode "review"}}selected{{end}}>Baca dan impor dengan tinjauan</option><option value="auto" {{if eq .FormMode "auto"}}selected{{end}}>Baca dan simpan impor otomatis</option></select></div>
+      <details {{if or (eq .FormMode "review") (eq .FormMode "auto")}}open{{end}}><summary>Pengaturan sumber impor</summary>
+        <label>ID sumber<input class="input" name="source" maxlength="64" pattern="[a-z0-9][a-z0-9_-]{0,63}" placeholder="mutasi-bank" autocomplete="off" value="{{.FormSource}}"></label>
+        <div class="field"><label for="mcp-wallet">Dompet tujuan</label><select id="mcp-wallet" class="input" name="wallet"><option value="">Pilih dompet</option>{{range .Wallets}}<option value="{{.ID}}" {{if eq .ID $.FormWallet}}selected{{end}}>{{.Name}} ({{.Currency}})</option>{{end}}</select></div>
+        <p class="hint">Untuk impor, gunakan ID sumber yang sama di Rukun dan konfigurasi agent. Satu ID sumber mewakili satu umpan transaksi.</p>
+      </details>
+      <button class="btn btn-primary">Buat token</button>
+    </form>
+  </section>
+  {{if .Connections}}<section class="card stack-sm">
+    <h4>Akses terpasang</h4>
+    {{range .Connections}}<div class="row">
+      <div class="row-main"><strong>{{.Label}}</strong><p class="small text-muted">{{if eq .Mode "read"}}Baca{{else if eq .Mode "review"}}Tinjau impor · {{.Source}}{{else}}Impor otomatis · {{.Source}}{{end}} · Berlaku hingga {{.Expires.Format "02 Jan 2006"}}</p></div>
+      <form method="post" action="/pengaturan/integrasi/koneksi/{{.ID}}/cabut"><button class="btn btn-secondary">Cabut akses</button></form>
+    </div>{{end}}
+  </section>{{end}}
+  <section class="card stack-sm">
+    <h4>Antrean tinjauan impor</h4>
+    {{range .Pending}}<article class="stack-sm">
+      <strong>{{.Amount}} · {{if eq .Input.Kind "income"}}Pemasukan{{else}}Pengeluaran{{end}}</strong>
+      <p>{{.Input.Date}} · {{.Input.Category}} · {{.Wallet}}<br><span class="small text-muted">{{.Source}} / {{.Input.ExternalID}}</span></p>
+      {{if .Input.Note}}<p>{{.Input.Note}}</p>{{end}}
+      <form method="post" action="/pengaturan/integrasi/impor/{{.ID}}">
+        <button class="btn btn-primary" name="decision" value="approve">Simpan transaksi</button>
+        <button class="btn btn-secondary" name="decision" value="reject">Tolak</button>
+      </form>
+    </article>{{else}}<p class="text-muted">Belum ada transaksi yang perlu ditinjau.</p>{{end}}
+  </section>
+</div>
+{{end}}
