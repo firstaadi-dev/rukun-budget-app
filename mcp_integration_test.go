@@ -211,7 +211,7 @@ func TestMCPIntegration(t *testing.T) {
 	}
 	read := connect(readToken)
 	tools, err := read.ListTools(ctx, nil)
-	if err != nil || len(tools.Tools) != 7 {
+	if err != nil || len(tools.Tools) != 10 {
 		t.Fatalf("tools/list: %v, %v", tools, err)
 	}
 	var wallets mcpWalletList
@@ -296,6 +296,67 @@ func TestMCPIntegration(t *testing.T) {
 	decode(run(read, "list_transactions", mcpTxFilter{Limit: 1, Before: page.Next}, false), &next)
 	if len(next.Transactions) != 1 || next.Transactions[0].ID == page.Transactions[0].ID {
 		t.Fatalf("pagination second page: %+v", next)
+	}
+
+	// Hutang piutang. Saldo kini: wallet 35, savings 150.
+	loan := mcpRecordDebt{Kind: "loan_out", Party: "Budi", DueOn: today,
+		mcpDebtInput: mcpDebtInput{Date: today, WalletID: savings, AmountMinor: 40}}
+	run(read, "record_debt", loan, true)
+	var debt mcpDebtResult
+	debt = mcpDebtResult{}
+	decode(run(write, "record_debt", loan, false), &debt)
+	budi := debt.Party
+	if debt.Transaction.Kind != "loan_out" || debt.Transaction.Party != "Budi" || budi.DueOn != today ||
+		len(budi.Balances) != 1 || budi.Balances[0].ReceivableMinor != 40 {
+		t.Fatalf("record loan: %+v", debt)
+	}
+	borrow := mcpRecordDebt{Kind: "debt_in", Party: "Sari", mcpDebtInput: mcpDebtInput{Date: today, Currency: "IDR", AmountMinor: 70}}
+	debt = mcpDebtResult{}
+	decode(run(write, "record_debt", borrow, false), &debt)
+	sari := debt.Party
+	if debt.Transaction.WalletID != 0 || sari.Balances[0].DebtMinor != 70 {
+		t.Fatalf("record walletless debt: %+v", debt)
+	}
+	for _, bad := range []mcpRecordDebt{
+		{Kind: "loan_out", Party: "Budi", mcpDebtInput: mcpDebtInput{Date: today, WalletID: wallet, AmountMinor: 1000}}, // balance
+		{Kind: "loan_out", Party: "Budi", mcpDebtInput: mcpDebtInput{Date: today, WalletID: otherWallet, AmountMinor: 1}},
+		{Kind: "debt_in", Party: "Sari", mcpDebtInput: mcpDebtInput{Date: today, AmountMinor: 1}}, // no wallet, no currency
+		{Kind: "debt_pay", Party: "Sari", mcpDebtInput: mcpDebtInput{Date: today, Currency: "IDR", AmountMinor: 1}},
+		{Kind: "debt_in", Party: "S", mcpDebtInput: mcpDebtInput{Date: today, Currency: "IDR", AmountMinor: 1}},
+	} {
+		run(write, "record_debt", bad, true)
+	}
+	var parties mcpPartyList
+	decode(run(read, "list_debts", struct{}{}, false), &parties)
+	if len(parties.Parties) != 2 {
+		t.Fatalf("list debts: %+v", parties)
+	}
+
+	pay := mcpPayDebt{PartyID: sari.ID, Direction: "debt", mcpDebtInput: mcpDebtInput{Date: today, WalletID: wallet, AmountMinor: 71}}
+	run(write, "pay_debt", pay, true) // more than owed
+	pay.AmountMinor = 20
+	debt = mcpDebtResult{}
+	decode(run(write, "pay_debt", pay, false), &debt)
+	if debt.Transaction.Kind != "debt_pay" || debt.Party.Balances[0].DebtMinor != 50 {
+		t.Fatalf("pay debt: %+v", debt)
+	}
+	payment := debt.Transaction.ID
+	debt = mcpDebtResult{}
+	decode(run(write, "pay_debt", mcpPayDebt{PartyID: budi.ID, Direction: "receivable",
+		mcpDebtInput: mcpDebtInput{Date: today, WalletID: savings, AmountMinor: 45}}, false), &debt)
+	if debt.Transaction.AmountMinor != 40 || debt.ExcessIncomeMinor != 5 || len(debt.Party.Balances) != 0 {
+		t.Fatalf("overpaid receivable: %+v", debt)
+	}
+	run(write, "pay_debt", mcpPayDebt{PartyID: budi.ID + sari.ID, Direction: "debt",
+		mcpDebtInput: mcpDebtInput{Date: today, Currency: "IDR", AmountMinor: 1}}, true)
+	run(write, "update_transaction", mcpTxUpdate{ID: payment, mcpTxInput: expense}, true)
+	run(write, "delete_transaction", mcpTxID{ID: payment}, false)
+	parties = mcpPartyList{}
+	decode(run(read, "list_debts", struct{}{}, false), &parties)
+	for _, p := range parties.Parties {
+		if p.ID == sari.ID && p.Balances[0].DebtMinor != 70 {
+			t.Fatalf("deleted payment still counted: %+v", p)
+		}
 	}
 
 	var readGrantID int64

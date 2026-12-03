@@ -138,9 +138,18 @@ dicabut dari halaman Integrasi.
 - `get_transaction` membaca satu transaksi.
 - `create_transaction`, `update_transaction`, dan `delete_transaction`
   (izin tulis) mencatat, mengubah, dan menghapus pengeluaran, pemasukan, dan
-  transfer. Hutang piutang dan investasi tetap diubah dari aplikasi.
-  `update_transaction` mengganti semua isian, jadi ambil dulu dengan
-  `get_transaction`. Jenis transaksi tidak bisa diubah.
+  transfer. `update_transaction` mengganti semua isian, jadi ambil dulu dengan
+  `get_transaction`. Jenis transaksi tidak bisa diubah. `delete_transaction`
+  juga menghapus catatan hutang piutang; investasi tetap lewat aplikasi.
+- `list_debts` memberi daftar pihak beserta sisa hutang dan piutang per mata
+  uang, jatuh tempo, dan rencana dompet pelunasan.
+- `record_debt` (izin tulis) mencatat hutang baru (`debt_in`) atau piutang
+  baru (`loan_out`). Pihak dicari berdasarkan nama atau dibuat. `wallet_id`
+  boleh kosong; isi `currency` sebagai gantinya.
+- `pay_debt` (izin tulis) mencatat pembayaran per `party_id`: `direction`
+  `debt` untuk membayar hutang (tidak boleh melebihi sisa), `receivable` untuk
+  menerima pelunasan piutang. Kelebihan pelunasan piutang dicatat sebagai
+  pemasukan kategori Profit Piutang, sama seperti form di aplikasi.
 
 `amount_minor` adalah bilangan bulat dalam satuan terkecil mata uang. IDR
 punya dua desimal, jadi Rp45.000 ditulis `4500000` dan USD 12,50 ditulis

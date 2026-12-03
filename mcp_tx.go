@@ -36,9 +36,12 @@ type mcpDeleted struct {
 	Deleted bool  `json:"deleted"`
 }
 
-// mcpEditable: hanya jenis yang tidak membawa catatan lain. Hutang dan
-// investasi menyentuh pihak serta lot, jadi tetap lewat aplikasi.
+// mcpEditable: hanya jenis yang tidak membawa catatan lain. Hutang dicatat
+// lewat record_debt/pay_debt dan boleh dihapus; investasi menyentuh lot, jadi
+// tetap lewat aplikasi.
 var mcpEditable = map[string]bool{"expense": true, "income": true, "transfer": true}
+var mcpDeletable = map[string]bool{"expense": true, "income": true, "transfer": true,
+	"debt_in": true, "debt_pay": true, "loan_out": true, "loan_in": true}
 
 func mcpCanWrite(c mcpConnection) error {
 	if c.Mode != "write" {
@@ -110,13 +113,13 @@ func (s *Store) mcpWallet(ctx context.Context, familyID, id int64) (Wallet, erro
 }
 
 // mcpEditableTx mengambil transaksi yang boleh diubah atau dihapus agent.
-func (s *Store) mcpEditableTx(ctx context.Context, familyID, id int64) (Tx, error) {
+func (s *Store) mcpEditableTx(ctx context.Context, familyID, id int64, kinds map[string]bool) (Tx, error) {
 	if id <= 0 {
 		return Tx{}, ErrNotFound
 	}
 	old, err := s.Transaction(ctx, familyID, id)
-	if err == nil && !mcpEditable[old.Kind] {
-		return old, txInputError("Transaksi hutang atau investasi hanya bisa diubah dari aplikasi Rukun.")
+	if err == nil && !kinds[old.Kind] {
+		return old, txInputError("Transaksi ini hanya bisa diubah dari aplikasi Rukun.")
 	}
 	return old, err
 }
@@ -166,7 +169,7 @@ func (a *App) mcpUpdateTransaction(ctx context.Context, req *mcp.CallToolRequest
 	if err := mcpCanWrite(c); err != nil {
 		return nil, mcpTx{}, err
 	}
-	old, err := a.store.mcpEditableTx(ctx, c.FamilyID, in.ID)
+	old, err := a.store.mcpEditableTx(ctx, c.FamilyID, in.ID, mcpEditable)
 	if err != nil {
 		return nil, mcpTx{}, mcpToolError(err)
 	}
@@ -189,7 +192,7 @@ func (a *App) mcpDeleteTransaction(ctx context.Context, req *mcp.CallToolRequest
 	if err := mcpCanWrite(c); err != nil {
 		return nil, mcpDeleted{}, err
 	}
-	old, err := a.store.mcpEditableTx(ctx, c.FamilyID, in.ID)
+	old, err := a.store.mcpEditableTx(ctx, c.FamilyID, in.ID, mcpDeletable)
 	if err == nil {
 		err = a.store.DeleteTx(ctx, c.FamilyID, old.ID)
 	}
