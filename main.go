@@ -259,6 +259,8 @@ func (a *App) routes() http.Handler {
 	auth("GET /dompet/{id}/sesuaikan", a.walletAdjustForm)
 	auth("POST /dompet/{id}/sesuaikan", a.walletAdjust)
 	auth("POST /dompet/{id}/hapus", a.walletDelete)
+	auth("POST /dompet/{id}/nonaktifkan", a.walletArchive)
+	auth("POST /dompet/{id}/aktifkan", a.walletUnarchive)
 
 	auth("GET /investasi", a.investList)
 	auth("POST /investasi/segarkan", a.investRefresh)

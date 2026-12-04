@@ -106,7 +106,7 @@ func TestSpacesMigrationPreservesLegacyLedger(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	apply(23)
+	apply(999) // 022 ke atas: store di bawah memakai skema terbaru
 	var memberID int64
 	var displayName string
 	if err := pool.QueryRow(ctx, `SELECT user_id,display_name FROM user_spaces WHERE user_id=$1 AND family_id=$2 AND disabled_at IS NULL`, userID, familyID).Scan(&memberID, &displayName); err != nil {

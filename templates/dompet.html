@@ -37,9 +37,10 @@
   {{end}}{{end}}
  </section>
  <p class="soft-note wallet-transparency"><span class="wallet-note-icon">{{di "heart"}}</span><span>Semua saldo dan tagihan terlihat oleh anggota keluarga untuk menjaga komitmen keuangan rumah tangga yang transparan.</span></p>
+ {{with .ArchivedWallets}}<details class="card stack-sm"><summary>Dompet nonaktif ({{len .}})</summary>{{range .}}<div class="row"><div class="row-main"><strong>{{.Name}}</strong><span class="small text-muted">{{.Subtitle}}</span></div><a class="small" href="/transaksi?dompet={{.ID}}">Riwayat</a><form method="post" action="/dompet/{{.ID}}/aktifkan"><button class="btn btn-secondary">Aktifkan</button></form></div>{{end}}</details>{{end}}
  {{with .WalletSummary.Unconverted}}<p class="note">Saldo {{range .}}{{.}} {{end}} belum dijumlahkan karena kurs belum tersedia.</p>{{end}}
 </div>
 {{end}}
 {{define "wallet-actions"}}
-<details class="menu"><summary class="header-button" aria-label="Kelola {{.Name}}">{{di "dots"}}</summary><div class="menu-pop card"><a href="/dompet/{{.ID}}/ubah">Edit Dompet</a><a href="/dompet/{{.ID}}/sesuaikan">Sesuaikan Saldo</a><a href="/transaksi?dompet={{.ID}}">Riwayat Transaksi</a><form method="post" action="/dompet/{{.ID}}/hapus" onsubmit="return confirm('Hapus dompet ini? Dompet yang memiliki transaksi tidak dapat dihapus.')"><button class="linkish m-out">Hapus Dompet</button></form></div></details>
+<details class="menu"><summary class="header-button" aria-label="Kelola {{.Name}}">{{di "dots"}}</summary><div class="menu-pop card"><a href="/dompet/{{.ID}}/ubah">Edit Dompet</a><a href="/dompet/{{.ID}}/sesuaikan">Sesuaikan Saldo</a><a href="/transaksi?dompet={{.ID}}">Riwayat Transaksi</a><form method="post" action="/dompet/{{.ID}}/nonaktifkan" onsubmit="return confirm('Nonaktifkan dompet ini? Dompet disembunyikan dari daftar dan pilihan transaksi baru, riwayatnya tetap.')"><button class="linkish">Nonaktifkan Dompet</button></form><form method="post" action="/dompet/{{.ID}}/hapus" onsubmit="return confirm('Hapus dompet ini? Dompet yang memiliki transaksi tidak dapat dihapus.')"><button class="linkish m-out">Hapus Dompet</button></form></div></details>
 {{end}}

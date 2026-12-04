@@ -3,6 +3,7 @@ SELECT w.id, w.name, w.type, w.owner_label, w.last_four, w.cardholder, w.is_prim
        w.initial_balance_minor, COALESCE(w.settlement_day, 0) AS settlement_day,
        COALESCE(w.payment_day, 0) AS payment_day,
        COALESCE(w.credit_limit_minor, 0) AS credit_limit_minor,
+       (w.archived_at IS NOT NULL)::bool AS archived,
        (w.initial_balance_minor
        + COALESCE((SELECT SUM(CASE WHEN t.kind IN ('income', 'debt_in', 'loan_in', 'invest_sell')
                                    THEN t.amount_minor ELSE -t.amount_minor END)
@@ -47,3 +48,13 @@ WHERE family_id = $1 AND (wallet_id = $2 OR to_wallet_id = $2);
 
 -- name: DeleteWallet :execrows
 DELETE FROM wallets WHERE id = $1 AND family_id = $2;
+
+-- name: CountFutureWalletTransactions :one
+SELECT count(*) FROM transactions
+WHERE family_id = sqlc.arg(family_id) AND (wallet_id = sqlc.arg(wallet_id) OR to_wallet_id = sqlc.arg(wallet_id))
+  AND occurred_on > sqlc.arg(today)::date;
+
+-- name: SetWalletArchived :execrows
+UPDATE wallets SET archived_at = CASE WHEN sqlc.arg(archived)::bool THEN now() END,
+       is_primary = is_primary AND NOT sqlc.arg(archived)::bool
+WHERE id = sqlc.arg(id) AND family_id = sqlc.arg(family_id);

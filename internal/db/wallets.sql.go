@@ -11,6 +11,25 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countFutureWalletTransactions = `-- name: CountFutureWalletTransactions :one
+SELECT count(*) FROM transactions
+WHERE family_id = $1 AND (wallet_id = $2 OR to_wallet_id = $2)
+  AND occurred_on > $3::date
+`
+
+type CountFutureWalletTransactionsParams struct {
+	FamilyID int64
+	WalletID pgtype.Int8
+	Today    pgtype.Date
+}
+
+func (q *Queries) CountFutureWalletTransactions(ctx context.Context, arg CountFutureWalletTransactionsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countFutureWalletTransactions, arg.FamilyID, arg.WalletID, arg.Today)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countWalletTransactions = `-- name: CountWalletTransactions :one
 SELECT count(*) FROM transactions
 WHERE family_id = $1 AND (wallet_id = $2 OR to_wallet_id = $2)
@@ -98,6 +117,7 @@ SELECT w.id, w.name, w.type, w.owner_label, w.last_four, w.cardholder, w.is_prim
        w.initial_balance_minor, COALESCE(w.settlement_day, 0) AS settlement_day,
        COALESCE(w.payment_day, 0) AS payment_day,
        COALESCE(w.credit_limit_minor, 0) AS credit_limit_minor,
+       (w.archived_at IS NOT NULL)::bool AS archived,
        (w.initial_balance_minor
        + COALESCE((SELECT SUM(CASE WHEN t.kind IN ('income', 'debt_in', 'loan_in', 'invest_sell')
                                    THEN t.amount_minor ELSE -t.amount_minor END)
@@ -137,6 +157,7 @@ type GetWalletsRow struct {
 	SettlementDay         int16
 	PaymentDay            int16
 	CreditLimitMinor      int64
+	Archived              bool
 	BalanceMinor          int64
 	CicilanMendatangMinor int64
 }
@@ -164,6 +185,7 @@ func (q *Queries) GetWallets(ctx context.Context, arg GetWalletsParams) ([]GetWa
 			&i.SettlementDay,
 			&i.PaymentDay,
 			&i.CreditLimitMinor,
+			&i.Archived,
 			&i.BalanceMinor,
 			&i.CicilanMendatangMinor,
 		); err != nil {
@@ -175,6 +197,26 @@ func (q *Queries) GetWallets(ctx context.Context, arg GetWalletsParams) ([]GetWa
 		return nil, err
 	}
 	return items, nil
+}
+
+const setWalletArchived = `-- name: SetWalletArchived :execrows
+UPDATE wallets SET archived_at = CASE WHEN $1::bool THEN now() END,
+       is_primary = is_primary AND NOT $1::bool
+WHERE id = $2 AND family_id = $3
+`
+
+type SetWalletArchivedParams struct {
+	Archived bool
+	ID       int64
+	FamilyID int64
+}
+
+func (q *Queries) SetWalletArchived(ctx context.Context, arg SetWalletArchivedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setWalletArchived, arg.Archived, arg.ID, arg.FamilyID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateWallet = `-- name: UpdateWallet :execrows

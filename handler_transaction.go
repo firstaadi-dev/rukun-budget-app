@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -186,6 +187,13 @@ func (a *App) txList(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
+	// Riwayat dompet nonaktif tetap bisa disaring.
+	archived, err := a.store.ArchivedWallets(ctx, family(r))
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	wallets = append(wallets, archived...)
 	a.render(w, r, "transaksi.html", map[string]any{
 		"Title": "Transaksi", "Nav": "transaksi",
 		"Filter": filter, "Filters": txFilterOptions(q, filter),
@@ -389,6 +397,17 @@ func (a *App) renderTxForm(w http.ResponseWriter, r *http.Request, kind string, 
 	if id != 0 {
 		action = "/transaksi/" + strconv.FormatInt(id, 10) + "/ubah"
 		title = "Ubah " + kindLabel[kind]
+		// Transaksi lama di dompet nonaktif: dompetnya tetap ditawarkan supaya
+		// menyimpan perubahan tidak diam-diam memindahkannya ke dompet lain.
+		for _, key := range []string{"dompet", "ke_dompet"} {
+			wid, _ := strconv.ParseInt(f[key], 10, 64)
+			if wid == 0 || slices.ContainsFunc(wallets, func(w Wallet) bool { return w.ID == wid }) {
+				continue
+			}
+			if wl, err := a.store.Wallet(ctx, family(r), wid); err == nil {
+				wallets = append(wallets, wl)
+			}
+		}
 	}
 	if id == 0 && f["dompet"] == "" && !kindHutangPiutang[kind] {
 		for _, wallet := range wallets {

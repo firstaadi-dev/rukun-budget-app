@@ -34,8 +34,15 @@ var walletTypes = []struct{ Value, Label string }{
 // kreditType: jenis dompet yang punya limit dan siklus tagihan.
 func kreditType(t string) bool { return t == "credit" || t == "paylater" }
 
-func (a *App) walletList(w http.ResponseWriter, r *http.Request) {
+func (a *App) walletList(w http.ResponseWriter, r *http.Request) { a.renderWalletList(w, r, "") }
+
+func (a *App) renderWalletList(w http.ResponseWriter, r *http.Request, errMsg string) {
 	wallets, err := a.store.Wallets(r.Context(), family(r))
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	archived, err := a.store.ArchivedWallets(r.Context(), family(r))
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -48,7 +55,8 @@ func (a *App) walletList(w http.ResponseWriter, r *http.Request) {
 	urutkanKartu(cards)
 	data := map[string]any{
 		"Title": "Dompet", "Nav": "dompet",
-		"Wallets": withCards(viewWallets(wallets), cards),
+		"Wallets":         withCards(viewWallets(wallets), cards),
+		"ArchivedWallets": viewWallets(archived), "Error": errMsg,
 	}
 	for _, card := range cards {
 		if card.Telat() {
@@ -59,6 +67,9 @@ func (a *App) walletList(w http.ResponseWriter, r *http.Request) {
 			data["CreditDueAlert"] = "H-" + strconv.Itoa(card.HariLagi) + " Jatuh Tempo"
 			break
 		}
+	}
+	if errMsg != "" {
+		w.WriteHeader(http.StatusConflict)
 	}
 	a.render(w, r, "dompet.html", data)
 }
@@ -374,16 +385,37 @@ func (a *App) walletDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		wallets, lerr := a.store.Wallets(r.Context(), family(r))
-		if lerr != nil {
-			a.fail(w, r, lerr)
-			return
-		}
-		w.WriteHeader(http.StatusConflict)
-		a.render(w, r, "dompet.html", map[string]any{
-			"Title": "Dompet", "Nav": "dompet",
-			"Wallets": viewWallets(wallets), "Error": err.Error(),
-		})
+		a.renderWalletList(w, r, err.Error())
+		return
+	}
+	http.Redirect(w, r, "/dompet", http.StatusSeeOther)
+}
+
+// walletArchive menonaktifkan dompet: hilang dari daftar dan pilihan
+// transaksi baru, riwayat transaksinya tetap. Saldo harus sudah nol.
+func (a *App) walletArchive(w http.ResponseWriter, r *http.Request) {
+	err := a.store.ArchiveWallet(r.Context(), family(r), pathID(r))
+	var invalid txInputError
+	switch {
+	case errors.Is(err, ErrNotFound):
+		a.notFound(w)
+	case errors.As(err, &invalid):
+		a.renderWalletList(w, r, invalid.Error())
+	case err != nil:
+		a.fail(w, r, err)
+	default:
+		http.Redirect(w, r, "/dompet", http.StatusSeeOther)
+	}
+}
+
+func (a *App) walletUnarchive(w http.ResponseWriter, r *http.Request) {
+	err := a.store.UnarchiveWallet(r.Context(), family(r), pathID(r))
+	if errors.Is(err, ErrNotFound) {
+		a.notFound(w)
+		return
+	}
+	if err != nil {
+		a.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, "/dompet", http.StatusSeeOther)

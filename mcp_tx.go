@@ -109,6 +109,11 @@ func (s *Store) mcpWallet(ctx context.Context, familyID, id int64) (Wallet, erro
 	if errors.Is(err, ErrNotFound) {
 		return w, txInputError("Dompet tidak ditemukan. Pilih ID dari list_wallets.")
 	}
+	// ponytail: ikut menolak ubahan transaksi lama di dompet nonaktif; aplikasi
+	// web masih bisa mengubahnya kalau perlu.
+	if err == nil && w.Archived {
+		return w, txInputError("Dompet ini sudah dinonaktifkan. Pilih ID dari list_wallets.")
+	}
 	return w, err
 }
 

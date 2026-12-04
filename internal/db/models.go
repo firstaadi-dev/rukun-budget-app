@@ -185,4 +185,5 @@ type Wallet struct {
 	LastFour            string
 	Cardholder          string
 	IsPrimary           bool
+	ArchivedAt          pgtype.Timestamptz
 }
