@@ -1,11 +1,13 @@
 /rukun
 /out
 .env
-.idea/workspace.xml
-.idea/shelf/
+.idea/
+*.iml
 .env.local
 .env.*.local
 .neon
 /backups/
 firebaseconfig*.json
 *-firebase-adminsdk-*.json
+/rust/client/dist/
+/rust/app-cases/

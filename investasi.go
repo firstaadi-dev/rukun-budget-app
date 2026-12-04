@@ -563,22 +563,6 @@ var investKinds = []struct{ Value, Label string }{
 
 func knownInvestKind(k string) bool { _, ok := investKindLabel[k]; return ok }
 
-// simbolDari mengumpulkan simbol yang perlu dimintakan harganya. Diambil dari
-// posisi yang sedang ditampilkan saja: daftar simbol seluruh deployment akan
-// memaksa query lintas keluarga, dan tidak ada satu pun query di aplikasi ini
-// yang boleh melewati penyaring keluarganya.
-func simbolDari(vs []Investment) []string {
-	seen := map[string]bool{}
-	var out []string
-	for _, v := range vs {
-		if v.Symbol != "" && !seen[v.Symbol] {
-			seen[v.Symbol] = true
-			out = append(out, v.Symbol)
-		}
-	}
-	return out
-}
-
 type InvestGroup struct {
 	Kind  string
 	Label string

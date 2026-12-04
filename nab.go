@@ -64,7 +64,6 @@ type nabSource struct {
 	daftar  []Reksadana
 	indeks  map[string]Reksadana // dikunci nama yang sudah dinormalkan
 	fetched time.Time
-	lastErr error
 }
 
 func newNABSource(base string) *nabSource {
@@ -166,22 +165,16 @@ func bacaBatas(r io.Reader, max int64) (string, error) {
 // walau kategori saham sedang bermasalah.
 func (s *nabSource) refresh(ctx context.Context) error {
 	var semua []Reksadana
-	var gagal []string
 	for _, k := range kategoriNAB {
 		rows, err := s.fetchKategori(ctx, k.Kode)
 		if err != nil {
-			gagal = append(gagal, k.Kode)
 			log.Printf("gagal mengambil NAB %s: %v", k.Kode, err)
 			continue
 		}
 		semua = append(semua, rows...)
 	}
 	if len(semua) == 0 {
-		err := fmt.Errorf("NAB: seluruh kategori gagal")
-		s.mu.Lock()
-		s.lastErr = err
-		s.mu.Unlock()
-		return err
+		return fmt.Errorf("NAB: seluruh kategori gagal")
 	}
 
 	indeks := make(map[string]Reksadana, len(semua))
@@ -192,10 +185,6 @@ func (s *nabSource) refresh(ctx context.Context) error {
 
 	s.mu.Lock()
 	s.daftar, s.indeks, s.fetched = semua, indeks, time.Now()
-	s.lastErr = nil
-	if len(gagal) > 0 {
-		s.lastErr = fmt.Errorf("NAB: kategori %s gagal", strings.Join(gagal, ", "))
-	}
 	s.mu.Unlock()
 	log.Printf("NAB diperbarui: %d reksadana", len(semua))
 	return nil
@@ -274,13 +263,4 @@ func (s *nabSource) cari(q string, batas int) []Reksadana {
 		out = out[:batas]
 	}
 	return out
-}
-
-func (s *nabSource) status() (time.Time, error) {
-	if !s.enabled() {
-		return time.Time{}, nil
-	}
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return s.fetched, s.lastErr
 }

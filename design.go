@@ -93,7 +93,6 @@ func serviceIcon(s string) string {
 	}
 	return "movie"
 }
-func dateOnly(t time.Time) string        { return tanggalPendek(t) }
 func daysUntil(t, timeNow time.Time) int { return int(hari(t).Sub(hari(timeNow)).Hours() / 24) }
 func percentLabel(n, limit int64) string {
 	if limit <= 0 {

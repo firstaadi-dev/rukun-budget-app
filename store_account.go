@@ -206,11 +206,6 @@ func (s *Store) CreateFamilyForUser(ctx context.Context, userID int64, name, cod
 	return f, nil
 }
 
-func (s *Store) UserCount(ctx context.Context, familyID int64) (int, error) {
-	n, err := sqlcdb.New(s.db).CountFamilyUsers(ctx, familyID)
-	return int(n), err
-}
-
 func (s *Store) CreateSession(ctx context.Context, token string, userID int64, until time.Time) error {
 	return sqlcdb.New(s.db).CreateSession(ctx, sqlcdb.CreateSessionParams{
 		Token: token, ID: userID, ExpiresAt: pgtype.Timestamptz{Time: until, Valid: true},
@@ -284,6 +279,8 @@ type Family struct {
 	Txs                 int
 	CreatedAt           time.Time
 	PeriodStartDay      int
+	LedgerRevision      int64
+	SavingTarget        int
 }
 
 // FamilyByCode memvalidasi kode undangan saat akun bergabung.
@@ -301,7 +298,8 @@ func (s *Store) FamilyByID(ctx context.Context, familyID int64) (Family, error) 
 		return Family{}, ErrNotFound
 	}
 	return Family{ID: row.ID, Name: row.Name, SignupCode: row.SignupCode,
-		SignupCodeExpiresAt: row.SignupCodeExpiresAt.Time, PeriodStartDay: int(row.PeriodStartDay)}, err
+		SignupCodeExpiresAt: row.SignupCodeExpiresAt.Time, PeriodStartDay: int(row.PeriodStartDay),
+		LedgerRevision: row.LedgerRevision, SavingTarget: int(row.SavingTarget)}, err
 }
 
 func (s *Store) Families(ctx context.Context) ([]Family, error) {

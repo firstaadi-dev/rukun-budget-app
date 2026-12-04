@@ -40,14 +40,11 @@ SELECT $1::bigint, 'income', name
 FROM unnest(ARRAY['Gaji', 'Bonus', 'Hadiah', 'Investasi', 'Lainnya']) AS name
 ON CONFLICT (family_id, kind, name) DO NOTHING;
 
--- name: CountFamilyUsers :one
-SELECT count(*) FROM user_spaces WHERE family_id = $1 AND disabled_at IS NULL;
-
 -- name: GetFamilyByCode :one
 SELECT id, name, signup_code FROM families WHERE signup_code = $1 AND NOT is_personal;
 
 -- name: GetFamilyByID :one
-SELECT id, name, signup_code, signup_code_expires_at, period_start_day FROM families WHERE id = $1;
+SELECT id, name, signup_code, signup_code_expires_at, period_start_day, ledger_revision, saving_target FROM families WHERE id = $1;
 
 -- name: ListFamilies :many
 SELECT f.id, f.name, f.signup_code, f.signup_code_expires_at, f.created_at,

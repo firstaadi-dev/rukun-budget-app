@@ -41,17 +41,6 @@ func (q *Queries) ClaimFamilyOwnerIfUnset(ctx context.Context, arg ClaimFamilyOw
 	return err
 }
 
-const countFamilyUsers = `-- name: CountFamilyUsers :one
-SELECT count(*) FROM user_spaces WHERE family_id = $1 AND disabled_at IS NULL
-`
-
-func (q *Queries) CountFamilyUsers(ctx context.Context, familyID int64) (int64, error) {
-	row := q.db.QueryRow(ctx, countFamilyUsers, familyID)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const getFamilyByCode = `-- name: GetFamilyByCode :one
 SELECT id, name, signup_code FROM families WHERE signup_code = $1 AND NOT is_personal
 `
@@ -70,7 +59,7 @@ func (q *Queries) GetFamilyByCode(ctx context.Context, signupCode string) (GetFa
 }
 
 const getFamilyByID = `-- name: GetFamilyByID :one
-SELECT id, name, signup_code, signup_code_expires_at, period_start_day FROM families WHERE id = $1
+SELECT id, name, signup_code, signup_code_expires_at, period_start_day, ledger_revision, saving_target FROM families WHERE id = $1
 `
 
 type GetFamilyByIDRow struct {
@@ -79,6 +68,8 @@ type GetFamilyByIDRow struct {
 	SignupCode          string
 	SignupCodeExpiresAt pgtype.Timestamptz
 	PeriodStartDay      int16
+	LedgerRevision      int64
+	SavingTarget        int16
 }
 
 func (q *Queries) GetFamilyByID(ctx context.Context, id int64) (GetFamilyByIDRow, error) {
@@ -90,6 +81,8 @@ func (q *Queries) GetFamilyByID(ctx context.Context, id int64) (GetFamilyByIDRow
 		&i.SignupCode,
 		&i.SignupCodeExpiresAt,
 		&i.PeriodStartDay,
+		&i.LedgerRevision,
+		&i.SavingTarget,
 	)
 	return i, err
 }

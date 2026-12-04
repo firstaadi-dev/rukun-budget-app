@@ -191,7 +191,7 @@ func (a *App) txList(w http.ResponseWriter, r *http.Request) {
 		"Filter": filter, "Filters": txFilterOptions(q, filter),
 		"Kategori": kategori, "Categories": cats,
 		"DompetID": dompetID, "RecorderID": recorderID, "Wallets": wallets,
-		"Cari": cari, "Periode": periode,
+		"Cari": cari, "Period": periode,
 		"URLPrev":          txURL(q, "periode", periode.Prev),
 		"URLNext":          txURL(q, "periode", periode.Next),
 		"URLSemua":         txURL(q, "periode", periodeSemua),

@@ -20,7 +20,6 @@ import (
 	_ "time/tzdata" // Render menjalankan binary di image tanpa tzdata sistem.
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/joho/godotenv"
 )
 
 //go:embed templates/*.html
@@ -73,9 +72,6 @@ func env(key, def string) string {
 
 func main() {
 	log.SetFlags(log.Ltime)
-	if err := godotenv.Load(); err != nil && !errors.Is(err, os.ErrNotExist) {
-		log.Fatalf("gagal membaca .env: %v", err)
-	}
 	firebase, err := loadFirebaseAuth()
 	if err != nil {
 		log.Fatalf("konfigurasi Firebase: %v", err)
@@ -246,7 +242,7 @@ func (a *App) routes() http.Handler {
 	auth("GET /notifikasi", a.notifications)
 	auth("GET /avatar/{id}", a.avatar)
 	auth("POST /pengaturan/avatar", a.updateAvatar)
-	auth("POST /investasi/target", a.saveGoal)
+	auth("POST /investasi/target", a.updateGoal)
 	auth("POST /subscription/{id}/status", a.toggleSubscription)
 	auth("GET /transaksi/{id}/struk", a.receipt)
 	auth("POST /transaksi/{id}/reaksi", a.react)
@@ -418,7 +414,7 @@ func staticHandler() http.Handler {
 }
 
 var tmplFuncs = template.FuncMap{
-	"initials": initials, "di": designIcon, "categoryIcon": categoryIcon, "serviceIcon": serviceIcon, "dateOnly": dateOnly, "daysUntil": daysUntil, "pct": percentLabel, "compactPeriod": compactPeriod, "periodEnd": func(p Periode) string {
+	"initials": initials, "di": designIcon, "categoryIcon": categoryIcon, "serviceIcon": serviceIcon, "dateOnly": tanggalPendek, "daysUntil": daysUntil, "pct": percentLabel, "compactPeriod": compactPeriod, "periodEnd": func(p Periode) string {
 		if p.To.IsZero() {
 			return ""
 		}

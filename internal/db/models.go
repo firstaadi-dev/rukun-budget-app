@@ -54,6 +54,16 @@ type Investment struct {
 	CreatedAt     pgtype.Timestamptz
 }
 
+type McpConnection struct {
+	ID        int64
+	UserID    int64
+	FamilyID  int64
+	Label     string
+	Mode      string
+	TokenHash []byte
+	ExpiresAt pgtype.Timestamptz
+}
+
 type Party struct {
 	ID              int64
 	FamilyID        int64

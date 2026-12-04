@@ -54,37 +54,25 @@ func (a *App) designData(r *http.Request, page string, d map[string]any) error {
 		return err
 	}
 	d["FamilyMembers"] = members
-	var revision int64
-	var savingTarget int
-	if err := a.store.db.QueryRow(ctx, `SELECT ledger_revision,saving_target FROM families WHERE id=$1`, id).Scan(&revision, &savingTarget); err != nil {
-		return err
-	}
-	d["Revision"] = revision
-	d["SavingTarget"] = savingTarget
-	if breakdown, ok := d["Breakdown"].(CategoryBreakdown); ok && breakdown.TotalInMinor > 0 {
-		d["SavingTargetReached"] = float64(breakdown.TotalInMinor-breakdown.TotalOutMinor)*100/float64(breakdown.TotalInMinor) >= float64(savingTarget)
-	}
-	d["InSheet"] = r.URL.Query().Get("sheet") == "1"
-	switch page {
-	case "subscription.html":
-		d["HeaderBack"] = "/lainnya"
-	case "hutang.html", "investasi.html":
-		d["HeaderBack"] = "/lainnya"
-		d["NoDock"] = true
-	case "laporan.html":
-		d["HeaderBack"] = "/lainnya"
-	}
-	d["Now"] = time.Now().In(a.loc)
-	d["Today"] = a.today()
-	d["Base"] = a.base
 	f, err := a.store.FamilyByID(ctx, id)
 	if err != nil {
 		return err
 	}
-	p := bacaPeriodeKustom(r.URL.Query().Get("periode"), "", "", a.today(), f.PeriodStartDay)
-	if v, ok := d["Periode"].(Periode); ok {
-		p = v
+	d["Revision"] = f.LedgerRevision
+	d["SavingTarget"] = f.SavingTarget
+	if breakdown, ok := d["Breakdown"].(CategoryBreakdown); ok && breakdown.TotalInMinor > 0 {
+		d["SavingTargetReached"] = float64(breakdown.TotalInMinor-breakdown.TotalOutMinor)*100/float64(breakdown.TotalInMinor) >= float64(f.SavingTarget)
 	}
+	d["InSheet"] = r.URL.Query().Get("sheet") == "1"
+	switch page {
+	case "subscription.html", "hutang.html", "investasi.html", "laporan.html":
+		d["HeaderBack"] = "/lainnya"
+		d["NoDock"] = page == "hutang.html" || page == "investasi.html"
+	}
+	d["Now"] = time.Now().In(a.loc)
+	d["Today"] = a.today()
+	d["Base"] = a.base
+	p := bacaPeriodeKustom(r.URL.Query().Get("periode"), "", "", a.today(), f.PeriodStartDay)
 	if v, ok := d["Period"].(Periode); ok {
 		p = v
 	}
@@ -475,7 +463,6 @@ func (a *App) react(w http.ResponseWriter, r *http.Request) {
 	}
 	http.Redirect(w, r, fmt.Sprintf("/transaksi/%d", id), http.StatusSeeOther)
 }
-func (a *App) saveGoal(w http.ResponseWriter, r *http.Request) { a.updateGoal(w, r) }
 
 func (a *App) toggleSubscription(w http.ResponseWriter, r *http.Request) {
 	res, err := a.store.db.Exec(r.Context(), `UPDATE subscriptions SET active=NOT active WHERE id=$1 AND family_id=$2`, pathID(r), family(r))
@@ -524,14 +511,14 @@ func (a *App) notifications(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) syncStatus(w http.ResponseWriter, r *http.Request) {
-	var revision int64
-	if err := a.store.db.QueryRow(r.Context(), `SELECT ledger_revision FROM families WHERE id=$1`, family(r)).Scan(&revision); err != nil {
+	f, err := a.store.FamilyByID(r.Context(), family(r))
+	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "private, no-store")
-	json.NewEncoder(w).Encode(map[string]int64{"revision": revision})
+	json.NewEncoder(w).Encode(map[string]int64{"revision": f.LedgerRevision})
 }
 func (a *App) savingTarget(w http.ResponseWriter, r *http.Request) {
 	n, err := strconv.Atoi(r.FormValue("target"))
