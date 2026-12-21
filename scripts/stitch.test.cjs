@@ -44,3 +44,47 @@ for (const showPicker of [undefined, () => { throw new Error('Picker unavailable
     assert.equal(text.textContent, '16 Okt 2026');
   });
 }
+
+function postForm(fetchResult) {
+  const form = new EventTarget();
+  form.dataset = {};
+  form.setAttribute = () => {};
+  const sent = [];
+  form.requestSubmit = () => {
+    const event = new Event('submit', { cancelable: true });
+    form.dispatchEvent(event);
+    if (!event.defaultPrevented) sent.push('POST');
+  };
+  const toastEl = { hidden: true };
+  runInNewContext(readFileSync(`${__dirname}/../static/stitch.js`, 'utf8'), {
+    $: (selector, root) => selector === '.toast' ? toastEl : root?.querySelector(selector) ?? null,
+    $$: selector => selector === 'form[method="post"]' ? [form] : [],
+    document: { body: { dataset: {}, classList: { contains: () => false, toggle() {} } } },
+    window: { addEventListener() {} },
+    navigator: { onLine: false },
+    location: { host: 'localhost' },
+    matchMedia: () => ({ matches: false }),
+    fetch: async () => { if (fetchResult instanceof Error) throw fetchResult; return { ok: fetchResult }; },
+    setTimeout, clearTimeout,
+  });
+  return { form, sent, toastEl };
+}
+
+test('a false offline report still submits once the server answers', async () => {
+  const { form, sent, toastEl } = postForm(true);
+  form.requestSubmit();
+  form.requestSubmit(); // double tap while probing
+  assert.deepEqual(sent, []);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(sent, ['POST']);
+  assert.equal(toastEl.hidden, true);
+});
+
+test('a real offline state keeps the form and shows the notice', async () => {
+  const { form, sent, toastEl } = postForm(new TypeError('Failed to fetch'));
+  form.requestSubmit();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(sent, []);
+  assert.equal(toastEl.hidden, false);
+  assert.match(toastEl.textContent, /Koneksi terputus/);
+});

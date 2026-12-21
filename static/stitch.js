@@ -244,7 +244,20 @@ $$('form[method="post"]').forEach(form => {
  form.addEventListener('submit', event => {
   if (event.defaultPrevented) return;
   if (form.dataset.submitting) { event.preventDefault(); return; }
-  if (!navigator.onLine) { event.preventDefault(); toast('Koneksi terputus. Isian tetap di sini; simpan setelah tersambung kembali.'); return; }
+  // Chrome on macOS can report onLine=false while online, so confirm with the server before holding the form.
+  if (!navigator.onLine && !form.dataset.onlineChecked) {
+   event.preventDefault();
+   if (form.dataset.probing) return;
+   form.dataset.probing = 'true';
+   const submitter = event.submitter;
+   fetch('/healthz', { cache: 'no-store' }).then(res => res.ok).catch(() => false).then(online => {
+    delete form.dataset.probing;
+    if (!online) { toast('Koneksi terputus. Isian tetap di sini; simpan setelah tersambung kembali.'); return; }
+    form.dataset.onlineChecked = 'true';
+    try { form.requestSubmit(submitter || undefined); } finally { delete form.dataset.onlineChecked; }
+   });
+   return;
+  }
   form.dataset.submitting = 'true'; form.setAttribute('aria-busy', 'true');
   const submitter = event.submitter;
   // Disabled buttons are omitted from the form payload.
