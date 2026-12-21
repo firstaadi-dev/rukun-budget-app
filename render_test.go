@@ -415,6 +415,11 @@ func TestPagesRender(t *testing.T) {
 		if !strings.Contains(buf.String(), c.want) {
 			t.Errorf("%s: keluaran tidak memuat %q", c.page, c.want)
 		}
+		// Form POST yang dibatalkan saat offline hanya memberi tahu lewat toast;
+		// halaman tanpa toast (mis. masuk) akan gagal tanpa pesan.
+		if !strings.Contains(buf.String(), `class="toast"`) {
+			t.Errorf("%s: tidak ada elemen toast", c.page)
+		}
 	}
 }
 
