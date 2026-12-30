@@ -88,5 +88,5 @@ func spendingComparison(current, previous []CategorySpend, rates map[string]Rate
 		direction = "lebih rendah"
 		delta = -delta
 	}
-	return fmt.Sprintf("%s %s dibanding %d hari awal periode lalu.", Format(delta, base), direction, days)
+	return fmt.Sprintf("%s %s dibanding %d hari awal periode lalu.", FormatAverage(delta, base), direction, days)
 }

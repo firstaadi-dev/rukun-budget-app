@@ -11,7 +11,7 @@
   <div class="list">
     {{range .Items}}
     <div class="row">
-      <span class="row-ic">{{di (categoryIcon .Name)}}</span>
+      <span class="row-ic t-{{categoryIcon .Name}}">{{di (categoryIcon .Name)}}</span>
       <a class="row-main" href="/kategori/{{.ID}}/ubah"><span class="row-title">{{.Name}}</span></a>
       {{if .Usage}}<span class="state">{{.Usage}} catatan</span>{{else}}<form method="post" action="/kategori/{{.ID}}/hapus" onsubmit="return confirm('Hapus kategori {{.Name}}?')"><button type="submit" class="linkish m-out" aria-label="Hapus {{.Name}}">Hapus</button></form>{{end}}
     </div>

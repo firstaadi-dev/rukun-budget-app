@@ -16,7 +16,7 @@
         {{range .Wallets}}{{if not .IsCredit}}
         <article class="item" data-filter-item="wallets" data-filter-value="{{if or (eq .Type "bank") (eq .Type "cash")}}daily{{else}}{{.Type}}{{end}}">
           <div class="item-head">
-            <span class="row-ic">{{if eq .Type "broker"}}{{di "invest"}}{{else}}{{di .Type}}{{end}}</span>
+            <span class="row-ic t-{{.Type}}">{{if eq .Type "broker"}}{{di "invest"}}{{else}}{{di .Type}}{{end}}</span>
             <div class="row-main"><strong class="row-title">{{.Name}}</strong><span class="row-sub">{{.Subtitle}}{{with .LastFour}} ({{.}}){{end}}{{if .IsPrimary}}, utama{{end}}{{with .OwnerLabel}}, milik {{.}}{{end}}</span></div>
             <span class="row-end"><strong class="row-amt{{if .Negative}} m-out{{end}}">{{.Balance}}</strong>{{if $.WalletEquivalents}}{{with index $.WalletEquivalents .ID}}<small class="amt">setara {{.}}</small>{{end}}{{end}}</span>
             {{template "wallet-actions" .}}

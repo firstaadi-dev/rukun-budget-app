@@ -59,13 +59,21 @@ func TestFiguresShownOnPages(t *testing.T) {
 	previous := bacaPeriodeKustom(current.Prev, "", "", today, f.PeriodStartDay)
 	older := bacaPeriodeKustom(previous.Prev, "", "", today, f.PeriodStartDay)
 	for _, tx := range []Tx{
-		{Date: today, AmountMinor: 300_000, Note: "Belanja hari ini"},
+		{Date: today, AmountMinor: 300_020, Note: "Belanja hari ini"},
 		{Date: today.AddDate(0, 2, 0), AmountMinor: 700_000, Note: "Cicilan mendatang"},
 		{Date: previous.From, AmountMinor: 100_000, Note: "Awal periode lalu"},
 		{Date: older.From, AmountMinor: 200_000, Note: "Periode sebelumnya"},
 	} {
 		tx.Kind, tx.WalletID, tx.WalletCur, tx.Category = "expense", wallet, "IDR", "Belanja"
 		if _, err := s.CreateTx(ctx, f.ID, tx, userID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.EnsureCategory(ctx, f.ID, "income", "Jualan"); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 8 {
+		if _, err := s.CreateTx(ctx, f.ID, Tx{Kind: "income", Category: "Jualan", Date: older.From, WalletID: wallet, WalletCur: "IDR", AmountMinor: 100, Note: fmt.Sprintf("Jualan %d", i)}, userID); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -99,6 +107,25 @@ func TestFiguresShownOnPages(t *testing.T) {
 	}
 	if !strings.Contains(home, periodTitle(current)) {
 		t.Errorf("Beranda tidak menyebut periodenya: %s", periodTitle(current))
+	}
+	if n := strings.Count(home, `href="/transaksi/`) - strings.Count(home, `href="/transaksi/baru`); n != 8 {
+		t.Errorf("Beranda memuat %d transaksi terbaru, mau 8", n)
+	}
+	// Rp3.000,20 dikurangi Rp1.000: sennya tidak ditampilkan.
+	if !strings.Contains(home, ">Rp2.000 lebih tinggi dibanding") {
+		t.Error("pembanding pengeluaran tidak dibulatkan ke rupiah")
+	}
+	if !strings.Contains(home, "Saldo dikurangi kredit") || !strings.Contains(home, "Belum ada batas anggaran") || strings.Contains(home, "hero-budget") {
+		t.Error("tanpa anggaran, Beranda harus menampilkan saldo tanpa meteran")
+	}
+	if _, err := pool.Exec(ctx, `UPDATE categories SET budget_minor=1000000 WHERE family_id=$1 AND kind='expense' AND name='Belanja'`, f.ID); err != nil {
+		t.Fatal(err)
+	}
+	if budgeted := get(app.dashboard, "/"); !strings.Contains(budgeted, "hero-budget") || !strings.Contains(budgeted, "Saldo dikurangi kredit") || strings.Contains(budgeted, "Belum ada batas anggaran") {
+		t.Error("dengan anggaran, Beranda harus menampilkan meteran dan saldo")
+	}
+	if list := get(app.txList, "/transaksi"); !strings.Contains(list, topAdd) {
+		t.Error("tombol catat hilang dari halaman Transaksi")
 	}
 
 	days := daysUntil(today, current.From) + 1

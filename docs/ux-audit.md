@@ -108,7 +108,7 @@ Seluruh halaman ditata ulang supaya berhenti terlihat seperti templat: kartu mem
 
 | Bagian | Sebelumnya | Sekarang |
 | --- | --- | --- |
-| Tata letak | Setiap kelompok adalah kartu di atas latar abu-abu. | Halaman putih, daftar dipisah garis tipis, nominal rata kanan di satu kolom. |
+| Tata letak | Setiap kelompok adalah kartu di atas latar abu-abu. | Satu daftar satu bidang putih di atas latar lembut, baris dipisah garis tipis, nominal rata kanan di satu kolom. |
 | Beranda | Ringkasan, tombol, dan grafik bersaing untuk perhatian yang sama. | Satu bidang warna berisi pengeluaran periode ini dan meteran anggaran. Garis tegaknya hari ini; bagian kuning muncul saat pengeluaran lebih cepat dari harinya. |
 | Warna | Hijau, merah, dan oranye dipakai sebagai hiasan. | Merah hanya untuk masalah, hijau hanya untuk uang masuk, kuning untuk yang perlu dilihat segera. |
 | Teks | Judul Huruf Besar, "·", dan kalimat penyemangat. | Huruf kalimat biasa, label yang menyebut isinya, tombol yang menyebut tindakannya. |
@@ -130,3 +130,13 @@ Seluruh halaman ditata ulang supaya berhenti terlihat seperti templat: kartu mem
 - Suite Go dengan Postgres lokal sekali pakai, `go vet`, tes JavaScript, serta alur browser di 320, 390, dan 1440 px.
 - Axe pada 29 halaman × 2 tema, 5 keadaan dengan dialog atau menu terbuka, dan 4 halaman lebar desktop. Yang tersisa hanya dua peringatan ukuran sasaran di dalam dialog; uji ketuk di titik yang sama menunjukkan tombolnya tidak tertutup apa pun.
 - Belum diuji di iPhone atau Android fisik, pembaca layar, Safari, dan Firefox.
+
+### Perbaikan, 31 Desember 2026
+
+Versi pertama terlalu polos di layar lebar, terutama untuk keluarga yang belum punya batas anggaran: bidang warnanya kosong, daftarnya mengambang tanpa batas, dan tombol catat hilang dari halaman Transaksi.
+
+- Tombol "Catat transaksi" ada lagi di kepala halaman Transaksi pada layar lebar, dan tetap terlihat saat daftar digulir. Di ponsel tombolnya tetap "Catat" di bilah bawah.
+- Bidang warna di Beranda memuat pengeluaran dan saldo. Meteran anggaran hanya muncul kalau ada batas anggaran.
+- "Perlu dibayar" punya bidang hangat sendiri. Di ponsel letaknya sebelum transaksi terbaru, karena tagihan yang telat lebih mendesak.
+- Daftar dan panel kembali punya bidang putih bergaris tepi, tanpa bayangan. Ikon kategori dan dompet diberi warna lembut supaya mudah dipindai.
+- Beranda memuat sampai 8 transaksi terbaru di layar lebar, 5 di ponsel. Selisih pengeluaran tidak lagi menampilkan sen.

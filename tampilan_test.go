@@ -274,3 +274,33 @@ func TestBudgetPageStates(t *testing.T) {
 		t.Error("kelebihan anggaran tidak ditulis")
 	}
 }
+
+const topAdd = `class="btn btn-primary top-add" href="/transaksi/baru" data-open-dialog="catat-dialog"`
+
+// Tombol catat di kepala halaman hanya untuk daftar transaksi. Beranda punya
+// tombol cepatnya sendiri, dan halaman dengan tombol kembali sudah punya tugas.
+func TestTopAddOnlyOnTransactionList(t *testing.T) {
+	for _, c := range []struct {
+		page string
+		data map[string]any
+		want bool
+	}{
+		{"transaksi.html", map[string]any{"Title": "Transaksi", "Nav": "transaksi", "Period": Periode{Semua: true}}, true},
+		{"kategori_form.html", map[string]any{"Title": "Kategori baru", "Nav": "transaksi", "Back": "/transaksi"}, false},
+		{"lainnya.html", map[string]any{"Title": "Lainnya", "Nav": "lainnya"}, false},
+	} {
+		if got := strings.Contains(renderPage(t, c.page, c.data), topAdd); got != c.want {
+			t.Errorf("%s: tombol catat = %v, mau %v", c.page, got, c.want)
+		}
+	}
+}
+
+func TestTransactionRowToneFollowsCategory(t *testing.T) {
+	for category, want := range map[string]string{"Belanja": `class="row-ic t-cart"`, "": `class="row-ic"`} {
+		html := renderPage(t, "transaksi.html", map[string]any{"Title": "Transaksi", "Nav": "transaksi", "Period": Periode{Semua: true},
+			"Groups": groupTxs(viewTxs([]Tx{{ID: 1, Kind: "expense", Category: category, WalletCur: "IDR"}}, time.Now()))})
+		if !strings.Contains(html, want) {
+			t.Errorf("kategori %q: tidak memuat %s", category, want)
+		}
+	}
+}

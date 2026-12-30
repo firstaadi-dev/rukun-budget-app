@@ -1,6 +1,6 @@
 {{define "content"}}
 <div class="stack-lg">
-  <section class="stack-sm">
+  <section class="stack-sm panel">
     <div class="period-nav">
       {{if .Period.Bulan}}<a class="icon-btn" href="{{.URLPrev}}" aria-label="Periode sebelumnya">{{di "prev"}}</a>{{end}}
       <button type="button" data-open-dialog="period-dialog" aria-label="Ganti periode, sekarang {{.Period.Label}}">{{periodTitle .Period}} {{template "icon-chev"}}</button>

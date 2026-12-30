@@ -58,7 +58,7 @@
         {{else if .Back}}
         {{else if eq .Nav "laporan"}}<a class="icon-btn" href="/transaksi/ekspor?periode={{.Period.Nilai}}" aria-label="Unduh CSV">{{di "download"}}</a>
         {{else if or (eq .Nav "hutang") (eq .Nav "investasi")}}<a class="icon-btn" href="/transaksi?periode=semua&jenis={{if eq .Nav "hutang"}}hutang{{else}}invest_buy{{end}}" aria-label="Riwayat">{{di "history"}}</a>
-        {{else}}{{if eq .Nav "transaksi"}}<a class="icon-btn" href="/transaksi/ekspor?{{.ExportQuery}}" aria-label="Unduh CSV">{{di "download"}}</a>{{end}}<button type="button" class="icon-btn" data-open-dialog="notifications-dialog" aria-label="Tagihan dan pengingat">{{di "bell"}}</button>{{end}}
+        {{else}}{{if eq .Nav "transaksi"}}<a class="icon-btn" href="/transaksi/ekspor?{{.ExportQuery}}" aria-label="Unduh CSV">{{di "download"}}</a>{{end}}<button type="button" class="icon-btn" data-open-dialog="notifications-dialog" aria-label="Tagihan dan pengingat">{{di "bell"}}</button>{{if eq .Nav "transaksi"}}<a class="btn btn-primary top-add" href="/transaksi/baru" data-open-dialog="catat-dialog">{{di "plus"}} Catat transaksi</a>{{end}}{{end}}
       </header>
 
       <p class="offline-note">Koneksi terputus. Isian belum bisa disimpan sampai tersambung lagi.</p>
@@ -110,7 +110,7 @@
 {{define "tx-row"}}
 {{$date := .Date}}{{$by := .By}}{{with .Tx}}
 <a class="row" href="/transaksi/{{.ID}}">
-  <span class="row-ic">{{if .Category}}{{di (categoryIcon .Category)}}{{else}}{{template "tx-icon" .Kind}}{{end}}</span>
+  <span class="row-ic{{if .Category}} t-{{categoryIcon .Category}}{{end}}">{{if .Category}}{{di (categoryIcon .Category)}}{{else}}{{template "tx-icon" .Kind}}{{end}}</span>
   <span class="row-main"><span class="row-title">{{if .Note}}{{.Note}}{{else}}{{.ShortDesc}}{{end}}</span><span class="row-sub">{{if and .Note .Category}}{{.Category}}, {{end}}{{.WalletLabel}}{{with .SeriesLabel}}, {{. | lower}}{{end}}</span></span>
   <span class="row-end"><strong class="row-amt tx-{{.Tone}}">{{.Amount}}</strong><small>{{if $date}}{{.DateLabel}}{{else}}{{if $by}}{{.CreatedBy}} {{end}}{{.OccurredTime}}{{end}}</small></span>
 </a>

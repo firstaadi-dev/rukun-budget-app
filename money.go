@@ -137,9 +137,9 @@ func Format(minor int64, cur string) string {
 	return Symbol(cur) + FormatPlain(minor, cur)
 }
 
-// FormatAverage: hasil bagi yang ditampilkan ke user. Rupiah dibulatkan ke
-// rupiah penuh, karena sen pada rata-rata hanya sisa pembagian dan bukan uang
-// yang pernah berpindah tangan.
+// FormatAverage: hasil bagi atau selisih pembanding yang ditampilkan ke user.
+// Rupiah dibulatkan ke
+// rupiah penuh, karena sen di sana bukan uang yang pernah berpindah tangan.
 func FormatAverage(minor int64, cur string) string {
 	if cur == "IDR" {
 		div := pow10(Exp(cur))
