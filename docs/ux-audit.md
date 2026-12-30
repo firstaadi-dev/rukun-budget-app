@@ -100,3 +100,12 @@ Scan diulang terhadap worktree terbaru dengan jalur error, pembayaran cepat, kur
 - Server tes ditutup otomatis oleh `httptest`; database audit lokal dihentikan setelah verifikasi. Tidak ada perubahan pada data produksi, dependency runtime, atau skema database.
 
 Batas perangkat fisik, pembaca layar, layanan eksternal sungguhan, draf/struk, dan idempotensi lintas tab/retry jaringan yang dijelaskan di atas tetap berlaku. Perbaikan ini memperketat alur yang diuji, bukan jaminan tidak ada bug pada semua kondisi produksi.
+
+## Perbaikan angka, 31 Desember 2026
+
+Tampilan tidak berubah. Yang diperbaiki hanya angka dan pilihan datanya:
+
+- "Transaksi terbaru" di Beranda berhenti di hari ini, sehingga cicilan bulan depan tidak memenuhinya.
+- Laporan membandingkan periode berjalan dengan jumlah hari awal yang sama di periode lalu, dan periode selesai dengan satu periode penuh. Hasilnya kini ditulis di bawah rata-rata pengeluaran; sebelumnya dihitung tetapi tidak pernah ditampilkan.
+- Anggaran yang terlewati ditulis sebesar kelebihannya, bukan "Sisa Rp0".
+- Rata-rata harian dan bulanan dalam rupiah tidak menampilkan sen.

@@ -15,9 +15,9 @@ import (
 )
 
 type budgetOverview struct {
-	Limit, Used, Remaining, Percent, Label string
-	Over                                   bool
-	Days                                   int
+	Limit, Used, Remaining, Excess, Percent, Label string
+	Over                                           bool
+	Days                                           int
 }
 type weeklyFlow struct {
 	Label, In, Out    string
@@ -130,7 +130,7 @@ func (a *App) designData(r *http.Request, page string, d map[string]any) error {
 		}
 		d["HasBudgetLimits"] = limit > 0
 		if limit > 0 {
-			d["BudgetOverview"] = budgetOverview{Format(limit, a.base), Format(used, a.base), Format(max(0, limit-used), a.base), percentLabel(used, limit), p.Label, limit > 0 && used > limit, max(0, daysUntil(p.To, a.today()))}
+			d["BudgetOverview"] = budgetOverview{Format(limit, a.base), Format(used, a.base), Format(max(0, limit-used), a.base), Format(max(0, used-limit), a.base), percentLabel(used, limit), p.Label, limit > 0 && used > limit, max(0, daysUntil(p.To, a.today()))}
 		}
 		rows := budgetRows(cats, spend, rates, a.base)
 		d["BudgetRows"] = rows
@@ -216,7 +216,7 @@ func (a *App) designData(r *http.Request, page string, d map[string]any) error {
 			}
 			total += n
 		}
-		d["MonthlyTotal"] = Format(total, a.base)
+		d["MonthlyTotal"] = FormatAverage(total, a.base)
 		d["ActiveCount"] = active
 		d["PausedCount"] = len(items) - active
 		d["SubscriptionMissingRates"] = missing

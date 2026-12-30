@@ -137,6 +137,21 @@ func Format(minor int64, cur string) string {
 	return Symbol(cur) + FormatPlain(minor, cur)
 }
 
+// FormatAverage: hasil bagi yang ditampilkan ke user. Rupiah dibulatkan ke
+// rupiah penuh, karena sen pada rata-rata hanya sisa pembagian dan bukan uang
+// yang pernah berpindah tangan.
+func FormatAverage(minor int64, cur string) string {
+	if cur == "IDR" {
+		div := pow10(Exp(cur))
+		half := div / 2
+		if minor < 0 {
+			half = -half
+		}
+		minor = (minor + half) / div * div
+	}
+	return Format(minor, cur)
+}
+
 // Rate adalah kurs sebagai rasio dua nominal nyata: FromMinor unit mata uang
 // From setara InMinor unit mata uang To. Karena keduanya int64 dalam minor
 // unit masing-masing, perbedaan jumlah desimal antar mata uang sudah ikut
