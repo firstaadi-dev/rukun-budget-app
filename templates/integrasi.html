@@ -3,31 +3,25 @@
   {{if .MCPError}}<p class="alert" role="alert">{{.MCPError}}</p>{{end}}
   {{if .Status}}<p class="banner" role="status">{{.Status}}</p>{{end}}
   {{if .Token}}
-  <section class="card stack-sm">
-    <h4>Token koneksi baru</h4>
-    <label>Token MCP<input id="mcp-token" class="input" readonly spellcheck="false" autocomplete="off" value="{{.Token}}"></label>
-    <button type="button" class="btn btn-secondary" data-copy="mcp-token">Salin token</button>
+  <section class="stack-sm">
+    <h2>Token koneksi baru</h2>
+    <div class="copy-row"><label class="field">Token MCP<input id="mcp-token" class="input" readonly spellcheck="false" autocomplete="off" value="{{.Token}}"></label><button type="button" class="btn" data-copy="mcp-token">Salin token</button></div>
     <p class="hint">Salin sekarang dan simpan sebagai rahasia. Token ini hanya ditampilkan sekali.</p>
   </section>
   {{end}}
-  <section class="card stack-sm">
-    <h4>Koneksi MCP</h4>
-    <p>Hubungkan agent ke ruang <strong>{{.SpaceName}}</strong>.</p>
-    <label>Alamat server<input class="input" readonly value="{{.Endpoint}}"></label>
-    <form method="post" action="/pengaturan/integrasi" class="stack-sm">
+  <section class="stack">
+    <div><h2>Koneksi MCP</h2><p class="text-muted">Beri asisten AI akses ke catatan di ruang <strong>{{.SpaceName}}</strong>.</p></div>
+    <label class="field">Alamat server<input class="input" readonly value="{{.Endpoint}}"></label>
+    <form method="post" action="/pengaturan/integrasi" class="stack">
       <input type="hidden" name="space_id" value="{{.User.FamilyID}}">
-      <label>Nama koneksi<input class="input" name="label" maxlength="100" required value="{{.FormLabel}}"></label>
-      <div class="field"><label for="mcp-mode">Izin</label><select id="mcp-mode" class="input" name="mode"><option value="read">Baca saja</option><option value="write" {{if eq .FormMode "write"}}selected{{end}}>Baca, tambah, ubah, dan hapus transaksi</option></select></div>
-      <p class="hint">Izin tulis membuat agent bisa mencatat, mengubah, dan menghapus pengeluaran, pemasukan, dan transfer di dompet mana pun di ruang ini.</p>
-      <button class="btn btn-primary">Buat token</button>
+      <label class="field">Nama koneksi<input class="input" name="label" maxlength="100" required value="{{.FormLabel}}"></label>
+      <div class="field"><label for="mcp-mode">Izin</label><select id="mcp-mode" class="input" name="mode"><option value="read">Baca saja</option><option value="write" {{if eq .FormMode "write"}}selected{{end}}>Baca, tambah, ubah, dan hapus transaksi</option></select><p class="hint">Dengan izin tulis, asisten bisa mencatat, mengubah, dan menghapus transaksi di semua dompet ruang ini.</p></div>
+      <button class="btn btn-primary btn-block">Buat token</button>
     </form>
   </section>
-  {{if .Connections}}<section class="card stack-sm">
-    <h4>Akses terpasang</h4>
-    {{range .Connections}}<div class="row">
-      <div class="row-main"><strong>{{.Label}}</strong><p class="small text-muted">{{if eq .Mode "write"}}Baca dan tulis{{else}}Baca{{end}} · Berlaku hingga {{.Expires.Format "02 Jan 2006"}}</p></div>
-      <form method="post" action="/pengaturan/integrasi/koneksi/{{.ID}}/cabut"><button class="btn btn-secondary">Cabut akses</button></form>
-    </div>{{end}}
+  {{if .Connections}}<section>
+    <h2>Akses terpasang</h2>
+    <div class="list">{{range .Connections}}<div class="row"><div class="row-main"><strong class="row-title">{{.Label}}</strong><span class="row-sub">{{if eq .Mode "write"}}Baca dan tulis{{else}}Baca saja{{end}}, sampai {{dateOnly .Expires}}</span></div><form method="post" action="/pengaturan/integrasi/koneksi/{{.ID}}/cabut"><button class="btn">Cabut akses</button></form></div>{{end}}</div>
   </section>{{end}}
 </div>
 {{end}}

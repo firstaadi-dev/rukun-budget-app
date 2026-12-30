@@ -46,7 +46,7 @@ with sync_playwright() as p:
     page.locator('#nominal').fill('25')
     page.locator('#catatan').fill('Belanja pribadi')
     page.locator('.category-tiles label').filter(has_text='Belanja').first.click()
-    page.get_by_role('button',name='Simpan Transaksi',exact=True).click()
+    page.get_by_role('button',name='Simpan transaksi',exact=True).click()
     expect(page.locator('[data-saved-transaction]')).to_be_visible()
     private_link=page.locator('[data-saved-transaction] a').filter(has_text='Lihat transaksi').get_attribute('href')
     page.get_by_role('link',name='Catat lagi',exact=True).click()
@@ -66,7 +66,7 @@ with sync_playwright() as p:
     page.locator('#nominal').fill('30')
     page.locator('#catatan').fill('Belanja bersama')
     page.locator('.category-tiles label').filter(has_text='Belanja').first.click()
-    page.get_by_role('button',name='Simpan Transaksi',exact=True).click()
+    page.get_by_role('button',name='Simpan transaksi',exact=True).click()
     expect(page.locator('[data-saved-transaction]')).to_be_visible()
     shared_link=page.locator('[data-saved-transaction] a').filter(has_text='Lihat transaksi').get_attribute('href')
     assert other.goto(base+shared_link).status==404
@@ -129,7 +129,7 @@ with sync_playwright() as p:
     page.locator('.entry-options > summary').click()
     page.locator('#tanggal').fill('')
     page.locator('.entry-options > summary').click()
-    page.get_by_role('button',name='Simpan Transaksi',exact=True).click()
+    page.get_by_role('button',name='Simpan transaksi',exact=True).click()
     assert page.locator('.entry-options').evaluate('e=>e.open')
     print('PASS: many-category search, restored hidden selection and native validation disclosure recovery')
 

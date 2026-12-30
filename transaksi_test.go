@@ -56,7 +56,7 @@ func TestTransferFormUsesTransactionLayout(t *testing.T) {
 		if id == 0 && !strings.Contains(html, `class="seg-opt on" href="/transaksi/baru?jenis=transfer"`) {
 			t.Error("tab transfer tidak aktif")
 		}
-		for _, marker := range []string{`name="dompet"`, `name="ke_dompet"`, `name="nominal_keluar"`, `name="nominal_diterima"`, `name="biaya_admin"`, `name="tanggal"`, `name="catatan"`, `name="struk"`, `data-recorder-label`, `data-live-amount`, `Simpan Transaksi`} {
+		for _, marker := range []string{`name="dompet"`, `name="ke_dompet"`, `name="nominal_keluar"`, `name="nominal_diterima"`, `name="biaya_admin"`, `name="tanggal"`, `name="catatan"`, `name="struk"`, `<legend class="label">Dicatat oleh</legend>`, `data-live-amount`, `Simpan transaksi`} {
 			if got := strings.Count(html, marker); got != 1 {
 				t.Errorf("id %d: %s count = %d, want 1", id, marker, got)
 			}

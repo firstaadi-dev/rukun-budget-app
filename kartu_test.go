@@ -127,7 +127,7 @@ func TestPayLaterSamaDenganKartuKredit(t *testing.T) {
 	if pl.TypeLabel() != "PayLater" {
 		t.Errorf("label = %q", pl.TypeLabel())
 	}
-	if pl.Subtitle() != "SPayLater · PayLater" {
+	if pl.Subtitle() != "SPayLater, paylater" {
 		t.Errorf("subjudul = %q", pl.Subtitle())
 	}
 	if got := pl.SisaLimitMinor(); got != 150_000_000 {

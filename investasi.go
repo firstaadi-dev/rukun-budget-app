@@ -262,7 +262,7 @@ func (v Investment) Label() string {
 	if v.Varian == "" {
 		return v.Name
 	}
-	return v.Name + " · " + v.Varian
+	return v.Name + " " + v.Varian
 }
 
 // IsGold: emas dibeli dari dompet mana pun dan tidak menyimpan saldo di broker.
@@ -741,7 +741,7 @@ func (a *App) investList(w http.ResponseWriter, r *http.Request) {
 
 	summary := summarizeInvests(active, rates, a.base)
 	data := map[string]any{
-		"Title": "Investasi Keluarga", "Nav": "investasi",
+		"Title": "Investasi", "Nav": "investasi",
 		"Groups": groupInvests(active), "Closed": groupInvests(closed),
 		"Summary": summary,
 		"Kinds":   investKinds, "PositionCount": len(active),
@@ -872,10 +872,10 @@ func (a *App) renderInvestForm(w http.ResponseWriter, r *http.Request, id int64,
 		a.fail(w, r, err)
 		return
 	}
-	action, title := "/investasi/baru", "Posisi Baru"
+	action, title := "/investasi/baru", "Posisi baru"
 	if id != 0 {
 		action = "/investasi/" + strconv.FormatInt(id, 10) + "/ubah"
-		title = "Ubah Posisi"
+		title = "Ubah posisi"
 	}
 	if errMsg != "" {
 		w.WriteHeader(http.StatusUnprocessableEntity)
@@ -1121,7 +1121,7 @@ func (a *App) renderBuyForm(w http.ResponseWriter, r *http.Request, v Investment
 	}
 	id := strconv.FormatInt(v.ID, 10)
 	a.render(w, r, "investasi_beli.html", map[string]any{
-		"Title": "Catat Pembelian", "Nav": "investasi", "Back": "/investasi/" + id,
+		"Title": "Catat pembelian", "Nav": "investasi", "Back": "/investasi/" + id,
 		"Action": "/investasi/" + id + "/beli",
 		"Inv":    v, "Unit": v.Unit(), "Form": f, "Error": errMsg,
 		"Wallets": pilihan,
@@ -1284,7 +1284,7 @@ func (a *App) renderSellForm(w http.ResponseWriter, r *http.Request, v Investmen
 		w.WriteHeader(http.StatusUnprocessableEntity)
 	}
 	a.render(w, r, "investasi_jual.html", map[string]any{
-		"Title": "Catat Penjualan", "Nav": "investasi", "Back": "/investasi/" + strconv.FormatInt(v.ID, 10),
+		"Title": "Catat penjualan", "Nav": "investasi", "Back": "/investasi/" + strconv.FormatInt(v.ID, 10),
 		"Inv": v, "Qty": FormatQty(v.QtyE8), "Form": f, "Wallets": wallets, "Error": msg,
 	})
 }
@@ -1359,7 +1359,7 @@ func (a *App) investCari(w http.ResponseWriter, r *http.Request) {
 	case jenis == "fund":
 		for _, rd := range a.nabSrc.cari(q, 8) {
 			out = append(out, Cocok{Simbol: rd.Nama, Nama: rd.Nama,
-				Info: rd.Kategori + " · NAB " + FormatPriceE4(rd.PriceE4, rd.Currency)})
+				Info: rd.Kategori + ", NAB " + FormatPriceE4(rd.PriceE4, rd.Currency)})
 		}
 	default:
 		cocok, err := a.hargaSrc.cariSimbol(r.Context(), q, 8)

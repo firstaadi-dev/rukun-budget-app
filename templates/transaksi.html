@@ -1,128 +1,112 @@
 {{define "content"}}
-<div class="stack">
-  <section class="card transaction-period cycle-summary">
-    <div class="cycle-summary-top"><span class="cycle-tag">{{di "calendar"}} {{if .Period.Bulan}}{{if ne .PeriodStartDay 1}}Siklus Gajian (Tgl {{.PeriodStartDay}}){{else}}Siklus Bulanan{{end}}{{else if .Period.Semua}}Seluruh Waktu{{else}}Rentang Kustom{{end}}</span><button type="button" class="cycle-change" data-open-dialog="period-dialog">{{di "calendar"}} Ubah</button></div>
-    <div class="cycle-navigation">{{if .Period.Bulan}}<a class="cycle-arrow" href="{{.URLPrev}}" aria-label="Periode sebelumnya">‹</a>{{end}}<div><button class="cycle-range" type="button" data-open-dialog="period-dialog">{{if .PeriodCompact}}{{.PeriodCompact}}{{else}}{{.Period.Label}}{{end}} {{template "icon-chev"}}</button>{{if .CycleDays}}<p class="small text-muted">{{if .CycleFuture}}Periode belum dimulai{{else if .CycleEnded}}Periode selesai{{else}}Hari ke-{{.CycleDay}} dari {{.CycleDays}} hari <span class="cycle-separator">•</span> <strong class="m-in">{{.CycleRemaining}} hari tersisa</strong>{{end}}</p>{{end}}</div>{{if .Period.Bulan}}<a class="cycle-arrow" href="{{.URLNext}}" aria-label="Periode berikutnya">›</a>{{end}}</div>
-    <div class="transaction-metrics"><div><span class="m-in">↓ Masuk</span><strong class="m-in">{{.Metrics.In}}</strong></div><div><span class="m-out">↑ Keluar</span><strong class="m-out">{{.Metrics.Out}}</strong></div><div><span>{{di "balance"}} Selisih</span><strong class="m-{{.Metrics.NetTone}}">{{.Metrics.Net}}</strong></div></div>
-    <div class="cycle-pace"><div><span>{{di "check"}} Ritme Pengeluaran: <strong>{{.Metrics.PaceLabel}}</strong></span>{{if .Metrics.HasIncome}}<strong>{{.Metrics.SpendingRatio}}% terpakai</strong>{{end}}</div>{{if .Metrics.HasIncome}}<progress value="{{.Metrics.SpendingRatio}}" max="100" aria-label="Pengeluaran dibanding pemasukan"></progress>{{end}}</div>
+<div class="stack-lg">
+  <section class="stack-sm">
+    <div class="period-nav">
+      {{if .Period.Bulan}}<a class="icon-btn" href="{{.URLPrev}}" aria-label="Periode sebelumnya">{{di "prev"}}</a>{{end}}
+      <button type="button" data-open-dialog="period-dialog" aria-label="Ganti periode, sekarang {{.Period.Label}}">{{periodTitle .Period}} {{template "icon-chev"}}</button>
+      {{if .Period.Bulan}}<a class="icon-btn" href="{{.URLNext}}" aria-label="Periode berikutnya">{{di "next"}}</a>{{end}}
+    </div>
+    <dl class="ledger summary-3">
+      <div><dt>Masuk</dt><dd class="m-in">{{.Metrics.In}}</dd></div>
+      <div><dt>Keluar</dt><dd>{{.Metrics.Out}}</dd></div>
+      <div><dt>Selisih</dt><dd>{{.Metrics.Net}}</dd></div>
+    </dl>
+    {{if .Metrics.HasIncome}}
+      {{template "meter" dict "Used" .Metrics.SpendingRatio "Over" false "Day" .CycleDay "Days" .CycleDays "Label" (printf "%s dari pemasukan terpakai" (persen .Metrics.SpendingRatio))}}
+      <p class="hint">Terpakai {{persen .Metrics.SpendingRatio}} dari pemasukan{{if .CycleEnded}}, periode selesai{{else if .CycleFuture}}, periode belum dimulai{{else if .CycleDays}}, hari ke-{{.CycleDay}} dari {{.CycleDays}}{{end}}.{{if and .Metrics.PaceAhead .CycleDays (not .CycleEnded) (not .CycleFuture)}} <span class="mark">Lebih cepat dari jalannya periode.</span>{{end}}</p>
+    {{else if .CycleDays}}<p class="hint">Belum ada pemasukan di periode ini.</p>{{end}}
   </section>
   {{template "period-picker" .}}
-  {{/* Pencarian dan tanggal tetap selalu tampak; penyaring lain dikumpulkan
-       dalam satu menu agar tidak memenuhi layar ponsel. */}}
-  <div class="tx-toolbar">
-   <form method="get" action="/transaksi" class="filter-row" data-search-debounce>
-    <input type="hidden" name="jenis" value="{{.Filter}}">
-    <input type="hidden" name="kategori" value="{{.Kategori}}">
-    <input type="hidden" name="dompet" value="{{.DompetID}}"><input type="hidden" name="pencatat" value="{{.RecorderID}}">
-    {{if .Period.Rentang}}
-      <input type="hidden" name="dari" value="{{.Period.Dari}}">
-      <input type="hidden" name="sampai" value="{{.Period.Sampai}}">
-    {{else}}
-      <input type="hidden" name="periode" value="{{.Period.Nilai}}">
-    {{end}}
-    <span class="tx-search">{{di "search"}}
-      <input class="input" id="cari" name="cari" type="search" value="{{.Cari}}"
-             placeholder="Cari transaksi, toko, cicilan…"><button class="header-button" type="button" data-voice-search aria-label="Cari dengan suara">{{di "mic"}}</button>
-    </span>
-   </form>
 
-   <div class="transaction-filters"><form method="get" class="transaction-filter-pills"><input type="hidden" name="periode" value="{{.Period.Nilai}}"><input type="hidden" name="cari" value="{{.Cari}}"><input type="hidden" name="kategori" value="{{.Kategori}}">{{if .Period.Rentang}}<input type="hidden" name="dari" value="{{.Period.Dari}}"><input type="hidden" name="sampai" value="{{.Period.Sampai}}">{{end}}<label class="type-filter"><select name="jenis" aria-label="Jenis transaksi" onchange="this.form.submit()">{{range .Filters}}<option value="{{.Value}}" {{if .On}}selected{{end}}>{{if not .Value}}Semua Jenis{{else}}{{.Label}}{{end}}</option>{{end}}</select></label><label><select name="dompet" aria-label="Dompet transaksi" onchange="this.form.submit()"><option value="">Semua Dompet</option>{{range .Wallets}}<option value="{{.ID}}" {{if eq $.DompetID .ID}}selected{{end}}>{{.Name}}</option>{{end}}</select></label><label class="member-filter">Oleh: <select name="pencatat" aria-label="Pencatat transaksi" onchange="this.form.submit()"><option value="">Semua</option>{{range .FamilyMembers}}<option value="{{.ID}}" {{if eq $.RecorderID .ID}}selected{{end}}>{{.Name}}</option>{{end}}</select></label><noscript><button class="btn">Terapkan</button></noscript></form>
-   <button class="category-filter-trigger" type="button" data-open-dialog="tx-filter-dialog">Kategori {{di "settings"}}</button></div>
-   <dialog class="bottom-sheet transaction-filter-dialog" id="tx-filter-dialog"><div class="sheet-handle"></div><header class="sec-head"><h4>Filter Transaksi</h4><button class="header-button" type="button" data-close-dialog aria-label="Tutup">×</button></header>
-      <form method="get" action="/transaksi" class="stack">
-        <input type="hidden" name="cari" value="{{.Cari}}"><input type="hidden" name="pencatat" value="{{.RecorderID}}">
-        {{if .Period.Rentang}}
-          <input type="hidden" name="dari" value="{{.Period.Dari}}">
-          <input type="hidden" name="sampai" value="{{.Period.Sampai}}">
-        {{else}}
-          <input type="hidden" name="periode" value="{{.Period.Nilai}}">
-        {{end}}
-        <div class="field">
-          <label for="jenis">Jenis</label>
-          <select class="input" id="jenis" name="jenis">
-            {{range .Filters}}<option value="{{.Value}}" {{if .On}}selected{{end}}>{{.Label}}</option>{{end}}
-          </select>
-        </div>
-        <div class="field">
-          <label for="kategori">Kategori</label>
-          <select class="input" id="kategori" name="kategori">
-            <option value="">Semua kategori</option>
-            <optgroup label="Keluar">
-              {{range $.Categories}}{{if eq .Kind "expense"}}
-                <option value="{{.Name}}" {{if eq $.Kategori .Name}}selected{{end}}>{{.Name}}</option>
-              {{end}}{{end}}
-            </optgroup>
-            <optgroup label="Masuk">
-              {{range $.Categories}}{{if eq .Kind "income"}}
-                <option value="{{.Name}}" {{if eq $.Kategori .Name}}selected{{end}}>{{.Name}}</option>
-              {{end}}{{end}}
-            </optgroup>
-          </select>
-        </div>
-        <div class="field">
-          <label for="dompet">Dompet</label>
-          <select class="input" id="dompet" name="dompet">
-            <option value="">Semua dompet</option>
-            {{range $.Wallets}}
-              <option value="{{.ID}}" {{if eq $.DompetID .ID}}selected{{end}}>{{.Name}}</option>
-            {{end}}
-          </select>
-        </div>
-        <button type="submit" class="btn btn-primary">Terapkan filter</button>
+  <div class="filters">
+    <form method="get" action="/transaksi" data-search-debounce>
+      <input type="hidden" name="jenis" value="{{.Filter}}"><input type="hidden" name="kategori" value="{{.Kategori}}"><input type="hidden" name="dompet" value="{{.DompetID}}"><input type="hidden" name="pencatat" value="{{.RecorderID}}">
+      {{template "period-fields" .}}
+      <span class="tx-search">{{di "search"}}<input class="input" id="cari" name="cari" type="search" aria-label="Cari transaksi" value="{{.Cari}}" placeholder="Cari catatan atau toko"><button class="icon-btn" type="button" data-voice-search aria-label="Cari dengan suara">{{di "mic"}}</button></span>
+    </form>
+    <div class="filter-line">
+      <form method="get" action="/transaksi">
+        <input type="hidden" name="cari" value="{{.Cari}}"><input type="hidden" name="kategori" value="{{.Kategori}}">
+        {{template "period-fields" .}}
+        <select class="input" name="jenis" aria-label="Jenis transaksi" onchange="this.form.submit()">{{range .Filters}}<option value="{{.Value}}" {{if .On}}selected{{end}}>{{if not .Value}}Semua jenis{{else}}{{.Label}}{{end}}</option>{{end}}</select>
+        <select class="input" name="dompet" aria-label="Dompet transaksi" onchange="this.form.submit()"><option value="">Semua dompet</option>{{range .Wallets}}<option value="{{.ID}}" {{if eq $.DompetID .ID}}selected{{end}}>{{.Name}}</option>{{end}}</select>
+        {{if not .User.IsPersonal}}<select class="input" name="pencatat" aria-label="Pencatat transaksi" onchange="this.form.submit()"><option value="">Semua anggota</option>{{range .FamilyMembers}}<option value="{{.ID}}" {{if eq $.RecorderID .ID}}selected{{end}}>{{.Name}}</option>{{end}}</select>{{end}}
+        <noscript><button class="btn">Terapkan</button></noscript>
       </form>
-   </dialog>
+      <button class="btn" type="button" data-open-dialog="tx-filter-dialog">{{if .Kategori}}{{.Kategori}}{{else}}Kategori{{end}}</button>
+    </div>
   </div>
+  <dialog class="bottom-sheet" id="tx-filter-dialog"><header class="sheet-head"><h2>Saring menurut kategori</h2>{{template "close-dialog"}}</header>
+    <form method="get" action="/transaksi" class="stack">
+      <input type="hidden" name="cari" value="{{.Cari}}"><input type="hidden" name="jenis" value="{{.Filter}}"><input type="hidden" name="dompet" value="{{.DompetID}}"><input type="hidden" name="pencatat" value="{{.RecorderID}}">
+      {{template "period-fields" .}}
+      <div class="field">
+        <label for="kategori">Kategori</label>
+        <select class="input" id="kategori" name="kategori">
+          <option value="">Semua kategori</option>
+          <optgroup label="Pengeluaran">{{range $.Categories}}{{if eq .Kind "expense"}}<option value="{{.Name}}" {{if eq $.Kategori .Name}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}</optgroup>
+          <optgroup label="Pemasukan">{{range $.Categories}}{{if eq .Kind "income"}}<option value="{{.Name}}" {{if eq $.Kategori .Name}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}</optgroup>
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Terapkan</button>
+    </form>
+  </dialog>
 
-  {{if .Kategori}}
-    <p class="note">Menampilkan kategori <strong>{{.Kategori}}</strong>.
-      <a href="{{$.URLTanpaKategori}}">Hapus filter</a></p>
-  {{end}}
+  {{if .Kategori}}<p class="note">Hanya kategori <strong>{{.Kategori}}</strong>. <a href="{{$.URLTanpaKategori}}">Tampilkan semua</a></p>{{end}}
 
   {{if .Groups}}
+  <div class="stack">
     {{range .Groups}}
-      <section>
-        <div class="sec-head transaction-day"><h6 class="group-head">{{.FullLabel}}</h6>{{if $.DailyTotals}}<span class="small">{{index $.DailyTotals .Label}}</span>{{end}}</div>
-        <div class="cycle-transaction-cards">{{range .Items}}{{template "cycle-tx-row" .}}{{end}}</div>
-      </section>
+    <section class="day">
+      <div class="sec-head"><h2>{{.FullLabel}}</h2>{{if $.DailyTotals}}<span>{{index $.DailyTotals .Label}}</span>{{end}}</div>
+      <div class="list">{{range .Items}}{{template "tx-row" dict "Tx" . "By" (not $.User.IsPersonal)}}{{end}}</div>
+    </section>
     {{end}}
+  </div>
   {{else if .Cari}}
-    <p class="empty">Tidak ada transaksi yang cocok dengan &ldquo;{{.Cari}}&rdquo;
-      {{.Period.Frasa}}.
+    <p class="empty">Tidak ada transaksi yang cocok dengan &ldquo;{{.Cari}}&rdquo; {{.Period.Frasa}}.
       {{if not .Period.Semua}}<a href="{{.URLSemua}}">Cari di seluruh waktu</a>{{else}}<a href="{{.URLTanpaCari}}">Hapus pencarian</a>{{end}}</p>
   {{else}}
-    <p class="empty">Belum ada transaksi
-      {{if .Period.Semua}}yang tercatat{{else}}{{.Period.Frasa}}{{end}}{{if .Kategori}} untuk kategori itu{{end}}.
+    <p class="empty">Belum ada transaksi {{if .Period.Semua}}yang tercatat{{else}}{{.Period.Frasa}}{{end}}{{if .Kategori}} untuk kategori itu{{end}}.
       {{if not .Period.Semua}}<a href="{{.URLSemua}}">Lihat seluruh waktu</a>{{end}}</p>
   {{end}}
-  {{if not .NextPage}}<p class="period-end">Menampilkan seluruh transaksi {{if .Period.Bulan}}siklus {{end}}{{if .PeriodCompact}}{{.PeriodCompact}}{{else}}{{.Period.Label}}{{end}}</p>{{end}}
-  {{if .NextPage}}
-    <a class="btn btn-secondary" href="{{.NextPage}}">Lihat transaksi berikutnya</a>
-  {{end}}
+  {{if .NextPage}}<a class="btn btn-block" href="{{.NextPage}}">Lihat transaksi berikutnya</a>{{end}}
 </div>
 {{end}}
 
-{{define "cycle-tx-row"}}
-<a class="card cycle-tx-row" href="/transaksi/{{.ID}}">
-  <span class="row-ic t-{{.Tone}}">{{if .Category}}{{di (categoryIcon .Category)}}{{else}}{{template "tx-icon" .Kind}}{{end}}</span>
-  <span class="cycle-tx-content">
-    <span class="cycle-tx-heading"><strong class="row-title" title="{{if .Note}}{{.Note}}{{else}}{{.ShortDesc}}{{end}}">{{if .Note}}{{.Note}}{{else}}{{.ShortDesc}}{{end}}</strong><strong class="row-amt m-{{.Tone}}">{{.Amount}}</strong></span>
-    <span class="cycle-tx-details">
-      <span class="cycle-tx-metadata"><span class="cycle-tx-wallet text-muted" title="{{if .Category}}{{.Category}} · {{end}}{{.WalletLabel}}">{{if .Category}}{{.Category}} · {{end}}{{.WalletLabel}}</span>{{with .SeriesLabel}}<span class="cycle-installment" title="{{.}}">{{if eq $.SeriesKind "cicil"}}{{$.SeriesSeq}}/{{$.SeriesN}}{{else}}{{.}}{{end}}</span>{{end}}{{with .CreatedBy}}<span class="recorded-by" title="Dicatat {{.}}"><span class="status-dot"></span> {{.}}</span>{{end}}{{if .IsTransfer}}<span class="cycle-installment">Pindah Saldo</span>{{end}}</span>
-      {{with .OccurredTime}}<small class="cycle-tx-time text-muted">{{.}} WIB</small>{{end}}
-    </span>
-  </span>
-</a>
-{{end}}
+{{/* Periode yang sedang dibuka, dibawa oleh tiap form penyaring. */}}
+{{define "period-fields"}}{{if .Period.Rentang}}<input type="hidden" name="dari" value="{{.Period.Dari}}"><input type="hidden" name="sampai" value="{{.Period.Sampai}}">{{else}}<input type="hidden" name="periode" value="{{.Period.Nilai}}">{{end}}{{end}}
+
 {{define "period-picker"}}
 <dialog id="period-dialog" class="bottom-sheet period-picker">
- <div class="sheet-handle"></div><header class="period-picker-header"><div><h4>Pilih Periode Waktu</h4><p class="small text-muted">Atur rentang anggaran atau pembukuan keluarga</p></div><button type="button" class="header-button" data-close-dialog aria-label="Tutup">×</button></header>
- <form method="get" action="/transaksi" data-period-picker data-today="{{with .Today}}{{iso .}}{{end}}" data-start-day="{{.PeriodStartDay}}" data-initial-mode="{{if .Period.Bulan}}cycle{{else if .Period.Semua}}all{{else}}custom{{end}}">
-  <input type="hidden" name="jenis" value="{{.Filter}}"><input type="hidden" name="kategori" value="{{.Kategori}}"><input type="hidden" name="dompet" value="{{.DompetID}}"><input type="hidden" name="pencatat" value="{{.RecorderID}}"><input type="hidden" name="cari" value="{{.Cari}}"><input type="hidden" name="periode" value="{{.Period.Nilai}}">
-  <div class="period-picker-scroll"><nav class="period-presets" aria-label="Rentang cepat">{{with .PickerCycle}}<button type="button" data-period-preset="cycle" data-period="{{.Nilai}}" data-from="{{iso .From}}" data-to="{{periodEnd .}}">{{di "check"}} Siklus Ini ({{compactPeriod .}})</button>{{end}}{{with .PickerPreviousCycle}}<button type="button" data-period-preset="previous" data-period="{{.Nilai}}" data-from="{{iso .From}}" data-to="{{periodEnd .}}">Siklus Lalu</button>{{end}}<button type="button" data-period-preset="month">Bulan Ini (Kalender)</button><button type="button" data-period-preset="last7">7 Hari Terakhir</button><button type="button" data-period-preset="last30">30 Hari Terakhir</button><button type="button" data-period-preset="year">Tahun Ini</button><button type="button" data-period-preset="today">Hari Ini</button><button type="button" data-period-preset="yesterday">Kemarin</button><button type="button" data-period-preset="thisWeek">Minggu Ini</button><button type="button" data-period-preset="lastWeek">Minggu Lalu</button><button type="button" data-period-preset="lastMonth">Bulan Lalu</button><button type="button" data-period-preset="custom">{{di "settings"}} Kustom / Kalender</button><a href="{{.URLSemua}}">Seluruh Waktu</a></nav>
-   <section class="period-range-preview"><div class="period-date-pair"><label class="period-date-card"><span><span class="status-dot"></span> Mulai</span><strong data-period-from-label></strong><span class="period-date-badge" data-period-start-badge>Mulai Siklus</span><input type="date" name="dari" value="{{.PickerFrom}}" aria-label="Tanggal mulai"></label><div class="period-day-count"><strong data-period-days>— Hari</strong><span>→</span></div><label class="period-date-card"><span><span class="status-dot"></span> Sampai</span><strong data-period-to-label></strong><span class="period-date-badge" data-period-end-badge>Akhir Siklus</span><input type="date" name="sampai" value="{{.PickerTo}}" aria-label="Tanggal selesai"></label></div><div class="period-range-note">{{di "check"}}<span data-period-note>Siklus {{.Family}}</span><strong data-period-match>Tepat 1 Bulan Finansial</strong></div></section>
-   <section class="period-calendar"><div class="period-calendar-heading"><h5>{{di "calendar"}} <span data-period-month></span></h5><button class="header-button" type="button" data-period-prev aria-label="Bulan sebelumnya">‹</button><button class="header-button" type="button" data-period-next aria-label="Bulan berikutnya">›</button></div><div class="period-calendar-grid" data-period-grid></div><div class="period-continuation" hidden data-period-continuation><span>Rentang berlanjut hingga <strong data-period-continuation-date></strong></span><button type="button" data-period-edit-end>Ubah Tanggal Selesai {{di "calendar"}}</button></div><p class="small text-muted" data-period-instruction>Pilih tanggal mulai, lalu tanggal selesai.</p></section>
-  </div>
-  <footer class="period-picker-footer"><button class="btn btn-secondary" type="button" data-period-reset>{{di "history"}} Reset</button><button class="btn btn-primary" type="submit">Terapkan Periode <small data-period-apply-days></small> {{di "check"}}</button></footer>
- </form>
+  <header class="sheet-head"><h2>Pilih periode</h2>{{template "close-dialog"}}</header>
+  <form method="get" action="/transaksi" data-period-picker data-today="{{with .Today}}{{iso .}}{{end}}" data-initial-mode="{{if .Period.Bulan}}cycle{{else if .Period.Semua}}all{{else}}custom{{end}}">
+    <input type="hidden" name="jenis" value="{{.Filter}}"><input type="hidden" name="kategori" value="{{.Kategori}}"><input type="hidden" name="dompet" value="{{.DompetID}}"><input type="hidden" name="pencatat" value="{{.RecorderID}}"><input type="hidden" name="cari" value="{{.Cari}}"><input type="hidden" name="periode" value="{{.Period.Nilai}}">
+    <div class="period-presets" role="group" aria-label="Rentang cepat">
+      {{with .PickerCycle}}<button type="button" data-period-preset="cycle" data-period="{{.Nilai}}" data-from="{{iso .From}}" data-to="{{periodEnd .}}">Periode ini</button>{{end}}
+      {{with .PickerPreviousCycle}}<button type="button" data-period-preset="previous" data-period="{{.Nilai}}" data-from="{{iso .From}}" data-to="{{periodEnd .}}">Periode lalu</button>{{end}}
+      <button type="button" data-period-preset="today">Hari ini</button>
+      <button type="button" data-period-preset="yesterday">Kemarin</button>
+      <button type="button" data-period-preset="thisWeek">Minggu ini</button>
+      <button type="button" data-period-preset="lastWeek">Minggu lalu</button>
+      <button type="button" data-period-preset="last7">7 hari terakhir</button>
+      <button type="button" data-period-preset="last30">30 hari terakhir</button>
+      {{if ne .PeriodStartDay 1}}<button type="button" data-period-preset="month">Bulan ini</button>
+      <button type="button" data-period-preset="lastMonth">Bulan lalu</button>{{end}}
+      <button type="button" data-period-preset="year">Tahun ini</button>
+      <a href="{{.URLSemua}}">Seluruh waktu</a>
+    </div>
+    <div class="pair">
+      <label class="field">Dari<input class="input" type="date" name="dari" value="{{.PickerFrom}}"></label>
+      <label class="field">Sampai<input class="input" type="date" name="sampai" value="{{.PickerTo}}"></label>
+    </div>
+    <section>
+      <div class="period-calendar-heading"><button class="icon-btn" type="button" data-period-prev aria-label="Bulan sebelumnya">{{di "prev"}}</button><h3 data-period-month></h3><button class="icon-btn" type="button" data-period-next aria-label="Bulan berikutnya">{{di "next"}}</button></div>
+      <div class="period-calendar-grid" data-period-grid></div>
+      <p class="hint" hidden data-period-continuation>Berlanjut sampai <strong data-period-continuation-date></strong>. <button type="button" class="linkish" data-period-edit-end>Ubah tanggal akhir</button></p>
+      <p class="hint" data-period-instruction>Pilih tanggal mulai, lalu tanggal akhir.</p>
+    </section>
+    <footer class="sheet-foot"><button class="btn" type="button" data-period-reset>Atur ulang</button><button class="btn btn-primary" type="submit">Terapkan <span data-period-apply-days></span></button></footer>
+  </form>
 </dialog>
 {{end}}

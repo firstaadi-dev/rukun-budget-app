@@ -1,105 +1,52 @@
 {{define "content"}}
-<div class="stack">
-  {{/* Nama posisinya sudah berdiri di topbar bersama tombol kembali; menulisnya
-       lagi di sini cuma membuat layar mengulang dirinya sendiri. */}}
-  <div class="card elev-sm investment-detail">
-    <span class="card-kicker">{{.Inv.KindLabel}}</span>
-    <p class="big-figure">{{if .Inv.AdaHarga}}{{.Inv.Nilai}}{{else}}{{.Inv.Modal}}{{end}}</p>
-    {{if .Inv.AdaHarga}}
-      <p class="inv-selisih m-{{.Inv.Tone}}">{{.Inv.Selisih}}
-        {{if .Inv.Persen}}<span class="text-muted small">({{.Inv.Persen}})</span>{{end}}</p>
-    {{else}}
-      <p class="hint">Belum ada harga, jadi yang tampil modalnya sendiri.</p>
-    {{end}}
-
-    <div class="hr"></div>
-    <div class="dl"><span class="text-muted">Dimiliki</span><span>{{.Inv.Qty}} {{.Inv.UnitLabel}}</span></div>
-      <div class="dl"><span class="text-muted">Modal</span><span>{{.Inv.Modal}}</span></div>
-      {{if .Inv.Sales}}
-        <div class="dl"><span class="text-muted">Untung/rugi terealisasi</span><span class="m-{{.Inv.RealizedTone}}">{{.Inv.Realized}}</span></div>
-      {{end}}
-      <div class="dl"><span class="text-muted">Modal per {{.Inv.UnitLabel}}</span><span>{{.Inv.ModalUnit}}</span></div>
-      <div class="dl"><span class="text-muted">Harga per {{.Inv.UnitLabel}}</span><span>{{.Inv.Harga}}</span></div>
-      {{if .Inv.HargaAsal}}
-        <div class="dl"><span class="text-muted">Sumber harga</span><span>{{.Inv.HargaAsal}}</span></div>
-      {{end}}
-      {{if .Inv.Fee}}
-        <div class="dl"><span class="text-muted">Biaya beli</span><span>{{.Inv.Fee}}</span></div>
-      {{end}}
-      {{if .Inv.WalletName}}
-        <div class="dl"><span class="text-muted">Dompet broker</span><span>{{.Inv.WalletName}}</span></div>
-      {{end}}
-      {{if .Inv.Note}}
-        <div class="dl"><span class="text-muted">Catatan</span><span class="dl-long">{{.Inv.Note}}</span></div>
-      {{end}}
-  </div>
+<div class="stack-lg">
+  <section class="stack-sm investment-detail">
+    <p class="text-muted">{{.Inv.KindLabel}}</p>
+    <div class="fig-box"><strong class="fig" style="--len:{{if .Inv.AdaHarga}}{{len .Inv.Nilai}}{{else}}{{len .Inv.Modal}}{{end}}">{{if .Inv.AdaHarga}}{{.Inv.Nilai}}{{else}}{{.Inv.Modal}}{{end}}</strong></div>
+    {{if .Inv.AdaHarga}}<p class="m-{{.Inv.Tone}}">{{.Inv.Selisih}}{{if .Inv.Persen}} ({{.Inv.Persen}}){{end}}</p>
+    {{else}}<p class="hint">Belum ada harga, jadi yang tampil modalnya.</p>{{end}}
+    <dl class="ledger">
+      <div><dt>Dimiliki</dt><dd>{{.Inv.Qty}} {{.Inv.UnitLabel}}</dd></div>
+      <div><dt>Modal<small>{{.Inv.ModalUnit}} per {{.Inv.UnitLabel}}</small></dt><dd>{{.Inv.Modal}}</dd></div>
+      <div><dt>Harga per {{.Inv.UnitLabel}}{{with .Inv.HargaAsal}}<small>{{.}}</small>{{end}}</dt><dd>{{.Inv.Harga}}</dd></div>
+      {{if .Inv.Sales}}<div><dt>Untung/rugi terealisasi</dt><dd class="m-{{.Inv.RealizedTone}}">{{.Inv.Realized}}</dd></div>{{end}}
+      {{if .Inv.Fee}}<div><dt>Biaya beli</dt><dd>{{.Inv.Fee}}</dd></div>{{end}}
+      {{if .Inv.WalletName}}<div><dt>Dompet broker</dt><dd class="wrap">{{.Inv.WalletName}}</dd></div>{{end}}
+      {{if .Inv.Note}}<div><dt>Catatan</dt><dd class="wrap">{{.Inv.Note}}</dd></div>{{end}}
+    </dl>
+    <div class="actions"><a href="/investasi/{{.Inv.ID}}/beli" class="btn btn-primary">Catat beli</a>{{if gt .Inv.QtyE8 0}}<a href="/investasi/{{.Inv.ID}}/jual" class="btn">Catat jual</a>{{end}}</div>
+  </section>
 
   {{/* Harga isian sendiri tersedia untuk semua posisi, bukan cuma yang tanpa
        simbol: ia yang dipakai saat sumber harganya sedang tidak bisa dihubungi,
        dan untuk emas ia satu-satunya cara mencatat harga buyback yang
        sebenarnya. */}}
-  <details class="card elev-sm" {{if not .Inv.PakaiPasar}}open{{end}}>
-    <summary class="linkish">Isi harga sendiri</summary>
-    <form method="post" action="/investasi/{{.Inv.ID}}/harga" class="rentang-form">
-      <span class="pasang">
-        <label for="harga" class="text-muted small">Harga per {{.Inv.UnitLabel}}</label>
-        <div class="input-affix">
-          <span class="affix">{{symbol .Inv.Currency}}</span>
-          <input class="input" id="harga" name="harga" inputmode="decimal" data-desimal="{{priceDecimals .Inv.Currency}}" pattern="[0-9.,]*"
-                 title="Hanya angka, titik, dan koma" value="{{.HargaForm.harga}}">
-        </div>
-      </span>
-      <span class="pasang">
-        <label for="tanggal_harga" class="text-muted small">Per tanggal</label>
-        <input class="input" id="tanggal_harga" name="tanggal" type="date" value="{{.HargaForm.tanggal}}">
-      </span>
-      <button type="submit" class="btn btn-secondary">Simpan Harga</button>
+  <details class="fold" {{if not .Inv.PakaiPasar}}open{{end}}>
+    <summary>Isi harga sendiri</summary>
+    <form method="post" action="/investasi/{{.Inv.ID}}/harga" class="stack-sm">
+      <div class="field"><label for="harga">Harga per {{.Inv.UnitLabel}}</label><div class="input-affix"><span class="affix">{{symbol .Inv.Currency}}</span><input class="input" id="harga" name="harga" inputmode="decimal" data-desimal="{{priceDecimals .Inv.Currency}}" pattern="[0-9.,]*" title="Hanya angka, titik, dan koma" value="{{.HargaForm.harga}}"></div></div>
+      <div class="field"><label for="tanggal_harga">Per tanggal</label><input class="input" id="tanggal_harga" name="tanggal" type="date" value="{{.HargaForm.tanggal}}"></div>
+      <p class="hint">Kosongkan harganya untuk melepas isian ini.{{if .Inv.PakaiPasar}} Selama harga pasar bisa diambil, harga pasar yang dipakai.{{end}}</p>
+      <button type="submit" class="btn btn-block">Simpan harga</button>
     </form>
-    <p class="hint">Kosongkan harganya untuk melepas isian ini.
-      {{if .Inv.PakaiPasar}}Selama harga pasarnya bisa diambil, harga pasar yang dipakai.{{end}}</p>
   </details>
 
   <section>
-    <div class="sec-head">
-      <h6>Riwayat Investasi</h6>
-      <span class="head-aksi">
-        {{if gt .Inv.QtyE8 0}}<a href="/investasi/{{.Inv.ID}}/jual" class="btn btn-secondary">Catat Jual</a>{{end}}
-        <a href="/investasi/{{.Inv.ID}}/beli" class="btn btn-primary">Catat Beli{{template "icon-plus"}}</a>
-      </span>
+    <div class="sec-head"><h2>Riwayat investasi</h2></div>
+    <div class="list">
+      {{range .Lots}}
+      <div class="row"><span class="row-main"><span class="row-title">{{if .IsSale}}Jual{{else}}Beli{{end}} {{.Qty}}</span><span class="row-sub">{{.PerUnit}} per {{$.Inv.UnitLabel}}, {{.Wallet}}{{if .Fee}}, biaya {{.Fee}}{{end}}</span></span><span class="row-end"><strong class="row-amt">{{.Total}}</strong><small>{{.DateLabel}}</small>{{if .IsSale}}<small>untung/rugi {{.Profit}}</small>{{end}}</span></div>
+      {{else}}<p class="empty">Belum ada pembelian. <a href="/investasi/{{.Inv.ID}}/beli">Catat yang pertama</a>.</p>{{end}}
     </div>
-    {{if .Lots}}
-      <div class="rows">
-        {{range .Lots}}
-          <div class="row">
-            <span class="row-ic m-accent">{{template "icon-invest"}}</span>
-            <span class="row-main">
-              <span class="row-title">{{if .IsSale}}Jual{{else}}Beli{{end}} {{.Qty}} · {{.PerUnit}} per {{$.Inv.UnitLabel}}</span>
-              <span class="row-sub text-muted">{{.Wallet}} · {{.DateLabel}}{{if .Fee}} · biaya {{.Fee}}{{end}}{{if .IsSale}} · untung/rugi {{.Profit}}{{end}}</span>
-            </span>
-            <span class="row-amt">{{.Total}}</span>
-          </div>
-        {{end}}
-      </div>
-    {{else}}
-      <p class="empty">Belum ada pembelian tercatat.
-        <a href="/investasi/{{.Inv.ID}}/beli">Catat yang pertama</a></p>
-    {{end}}
   </section>
 
-  <div class="detail-actions">
-    <a href="/investasi/{{.Inv.ID}}/ubah" class="btn btn-secondary">Ubah Posisi</a>
+  <div class="actions">
+    <a href="/investasi/{{.Inv.ID}}/ubah" class="btn">Ubah posisi</a>
     {{/* Posisi yang sudah punya lot tidak bisa dihapus: pembeliannya sudah
          menggerakkan saldo dompet, dan menghilangkannya membuat saldo melompat
          tanpa ada transaksi yang menjelaskannya. */}}
-    {{if .Lots}}
-      <span class="hint">Hapus pembeliannya dulu dari halaman Transaksi kalau posisi ini
-        ingin dihapus.</span>
-    {{else}}
-      <form method="post" action="/investasi/{{.Inv.ID}}/hapus"
-            onsubmit="return confirm('Hapus posisi {{.Inv.Label}}?')">
-        <button type="submit" class="btn btn-danger">Hapus</button>
-      </form>
-    {{end}}
+    {{if not .Lots}}<form method="post" action="/investasi/{{.Inv.ID}}/hapus" onsubmit="return confirm('Hapus posisi {{.Inv.Label}}?')"><button type="submit" class="btn btn-danger btn-block">Hapus</button></form>{{end}}
   </div>
+  {{if .Lots}}<p class="hint">Untuk menghapus posisi ini, hapus dulu pembeliannya di halaman Transaksi.</p>{{end}}
 </div>
 {{end}}

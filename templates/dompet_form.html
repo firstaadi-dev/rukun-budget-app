@@ -1,9 +1,10 @@
 {{define "content"}}
+<div class="stack-lg">
 <form method="post" action="{{.Action}}" class="stack ledger-form" id="wallet-form">
 
   <div class="field">
-    <label>Jenis Dompet</label>
-    <div class="seg">
+    <span class="label" id="jenis-label">Jenis dompet</span>
+    <div class="seg" role="radiogroup" aria-labelledby="jenis-label">
       {{range $.Types}}
         <label class="seg-opt">
           <input type="radio" name="jenis" value="{{.Value}}" data-jenis
@@ -21,13 +22,13 @@
   </div>
 
   <div class="field">
-    <label for="nama">Nama Dompet</label>
+    <label for="nama">Nama dompet</label>
     <input class="input" id="nama" name="nama" required value="{{.Form.nama}}"
-           placeholder="Tabungan Pendidikan Anak">
+           placeholder="Tabungan sekolah">
   </div>
 
   <div class="field">
-    <label for="mata_uang">Mata Uang</label>
+    <label for="mata_uang">Mata uang</label>
     <select class="input" id="mata_uang" name="mata_uang">
       {{range $.Currencies}}
         <option value="{{.Code}}" {{if eq $.Form.mata_uang .Code}}selected{{end}}>{{.Code}} — {{.Name}}</option>
@@ -45,44 +46,49 @@
              title="Hanya angka, titik, dan koma"
              value="{{.Form.limit}}" placeholder="10.000.000">
     </div>
-    <p class="hint">Pagu pemakaian. Transaksi yang menembusnya akan ditolak.
-      Kosongkan kalau tidak ingin dibatasi.</p>
+    <p class="hint">Transaksi yang melewati limit akan ditolak. Kosongkan kalau tidak ingin dibatasi.</p>
   </div>
 
   <div class="field" id="siklus-kartu" hidden>
-    <label>Siklus Tagihan</label>
-    <div class="siklus">
+    <span class="label">Siklus tagihan</span>
+    <div class="pair">
       <div class="input-affix">
         <span class="affix">Cetak tgl</span>
-        <input class="input" name="tanggal_cetak" inputmode="numeric" min="1" max="31"
+        <input class="input" aria-label="Tanggal cetak" name="tanggal_cetak" inputmode="numeric" min="1" max="31"
                type="number" value="{{.Form.tanggal_cetak}}" placeholder="25">
       </div>
       <div class="input-affix">
         <span class="affix">Bayar tgl</span>
-        <input class="input" name="tanggal_bayar" inputmode="numeric" min="1" max="31"
+        <input class="input" aria-label="Tanggal bayar" name="tanggal_bayar" inputmode="numeric" min="1" max="31"
                type="number" value="{{.Form.tanggal_bayar}}" placeholder="15">
       </div>
     </div>
-    <p class="hint">Tanggal cetak menentukan mana belanja yang sudah masuk tagihan,
-      tanggal bayar menentukan jatuh temponya. Kosongkan kalau belum tahu — kartu
-      tetap berfungsi, hanya tanpa perhitungan tagihan.</p>
+    <p class="hint">Tanggal cetak menentukan belanja mana yang sudah masuk tagihan, tanggal bayar
+      menentukan jatuh temponya. Kosongkan kalau belum tahu; kartunya tetap bisa dipakai,
+      hanya tanpa hitungan tagihan.</p>
   </div>
 
   <div class="field">
-    <label for="saldo_awal">Saldo Awal</label>
+    <label for="saldo_awal">Saldo awal</label>
     <div class="input-affix">
       <span class="affix" data-currency-symbol>{{symbol .Form.mata_uang}}</span>
       <input class="input" id="saldo_awal" name="saldo_awal" inputmode="decimal" pattern="-?[0-9.,]*"
              title="Hanya angka, titik, dan koma"
              value="{{.Form.saldo_awal}}">
     </div>
-    <p class="hint">Untuk kartu kredit, isi tagihan berjalan sebagai angka negatif.</p>
+    <p class="hint">Untuk kartu kredit, tulis tagihan berjalan sebagai angka minus.</p>
   </div>
 
-  <section class="card stack-sm"><h6>Identitas dompet</h6><label>Pemilik <input class="input" name="pemilik" maxlength="60" value="{{.Form.pemilik}}" placeholder="Bersama / nama anggota"></label><label>Empat digit nomor terakhir <input class="input" name="nomor_akhir" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" value="{{.Form.nomor_akhir}}" placeholder="Opsional"></label><label>Nama pemegang kartu <input class="input" name="pemegang" maxlength="80" value="{{.Form.pemegang}}" placeholder="Opsional"></label><label class="checkline"><input type="checkbox" name="utama" value="true" {{if eq .Form.utama "true"}}checked{{end}}> Jadikan dompet utama</label></section>
-  <button type="submit" class="btn btn-primary btn-block">Simpan Dompet</button>
+  <details class="fold" {{if or .Form.pemilik .Form.nomor_akhir .Form.pemegang}}open{{end}}><summary>Keterangan tambahan <span>Pemilik, nomor</span></summary><div class="stack">
+    <div class="field"><label for="pemilik">Pemilik</label><input class="input" id="pemilik" name="pemilik" maxlength="60" value="{{.Form.pemilik}}" placeholder="Nama anggota"></div>
+    <div class="field"><label for="nomor_akhir">Empat digit terakhir nomor</label><input class="input" id="nomor_akhir" name="nomor_akhir" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" value="{{.Form.nomor_akhir}}"></div>
+    <div class="field"><label for="pemegang">Nama pemegang kartu</label><input class="input" id="pemegang" name="pemegang" maxlength="80" value="{{.Form.pemegang}}"></div>
+  </div></details>
+  <label class="checkline"><input type="checkbox" name="utama" value="true" {{if eq .Form.utama "true"}}checked{{end}}>Jadikan dompet utama</label>
+  <button type="submit" class="btn btn-primary btn-block">Simpan dompet</button>
 </form>
-{{if .ID}}<form method="post" action="/dompet/{{.ID}}/nonaktifkan" onsubmit="return confirm('Nonaktifkan dompet ini? Dompet disembunyikan dari daftar dan pilihan transaksi baru, riwayatnya tetap.')"><button class="btn btn-secondary btn-block">Nonaktifkan Dompet</button><p class="hint">Hanya bisa jika saldo sudah nol. Riwayat transaksi tetap tersimpan.</p></form>{{end}}
+{{if .ID}}<form method="post" action="/dompet/{{.ID}}/nonaktifkan" onsubmit="return confirm('Nonaktifkan dompet ini? Dompet disembunyikan dari daftar dan pilihan transaksi baru, riwayatnya tetap.')"><button class="btn btn-block">Nonaktifkan dompet</button><p class="hint">Hanya bisa kalau saldonya sudah nol. Riwayat transaksinya tetap tersimpan.</p></form>{{end}}
 
+</div>
 <span id="provider-data" hidden data-providers="{{.ProvidersJSON}}"></span>
 {{end}}

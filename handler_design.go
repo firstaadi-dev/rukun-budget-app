@@ -15,9 +15,10 @@ import (
 )
 
 type budgetOverview struct {
-	Limit, Used, Remaining, Percent, Label string
-	Over                                   bool
-	Days                                   int
+	Limit, Used, Remaining, Excess, Percent string
+	Over                                    bool
+	// Ahead: porsi batas yang terpakai melampaui porsi hari yang sudah berjalan.
+	Ahead bool
 }
 type weeklyFlow struct {
 	Label, In, Out    string
@@ -28,13 +29,15 @@ type partnerActivity struct {
 	Count, Share int
 }
 type periodMetrics struct {
-	In, Out, Net, Transfer            string
-	SpendingRatio, PaceLabel, NetTone string
-	HasIncome                         bool
-	InCount, OutCount                 int
-	Weeks                             []weeklyFlow
-	Partners                          []partnerActivity
-	Daily                             map[string]string
+	In, Out, Net, Transfer string
+	SpendingRatio, NetTone string
+	HasIncome              bool
+	// PaceAhead: sama seperti budgetOverview.Ahead, dihitung terhadap pemasukan.
+	PaceAhead         bool
+	InCount, OutCount int
+	Weeks             []weeklyFlow
+	Partners          []partnerActivity
+	Daily             map[string]string
 }
 type debtCard struct {
 	PartyView
@@ -67,7 +70,6 @@ func (a *App) designData(r *http.Request, page string, d map[string]any) error {
 	switch page {
 	case "subscription.html", "hutang.html", "investasi.html", "laporan.html":
 		d["HeaderBack"] = "/lainnya"
-		d["NoDock"] = page == "hutang.html" || page == "investasi.html"
 	}
 	d["Now"] = time.Now().In(a.loc)
 	d["Today"] = a.today()
@@ -80,6 +82,14 @@ func (a *App) designData(r *http.Request, page string, d map[string]any) error {
 		p = bacaPeriodeKustom(v.Date.Format(formatPeriode), "", "", v.Date, f.PeriodStartDay)
 	}
 	d["CurrentPeriod"] = p
+	switch page {
+	case "dashboard.html", "anggaran.html", "transaksi.html":
+		setCycle(d, p, a.today())
+	}
+	switch page {
+	case "anggaran.html", "laporan.html":
+		d["PeriodOptions"] = periodOptions(p, a.today(), f.PeriodStartDay)
+	}
 	if page == "transaksi.html" {
 		current := bacaPeriodeKustom("", "", "", a.today(), f.PeriodStartDay)
 		d["PeriodStartDay"] = f.PeriodStartDay
@@ -88,15 +98,6 @@ func (a *App) designData(r *http.Request, page string, d map[string]any) error {
 		d["PickerFrom"], d["PickerTo"] = p.Dari, p.Sampai
 		if p.Bulan {
 			d["PickerFrom"], d["PickerTo"] = p.From.Format(formatTanggal), p.To.AddDate(0, 0, -1).Format(formatTanggal)
-		}
-		d["PeriodCompact"] = compactPeriod(p)
-		if !p.From.IsZero() && !p.To.IsZero() {
-			days := daysUntil(p.To, p.From)
-			d["CycleDays"] = days
-			d["CycleDay"] = max(0, min(days, daysUntil(a.today(), p.From)+1))
-			d["CycleRemaining"] = max(0, min(days, daysUntil(p.To, a.today())-1))
-			d["CycleFuture"] = hari(a.today()).Before(hari(p.From))
-			d["CycleEnded"] = !hari(a.today()).Before(hari(p.To))
 		}
 	}
 	switch page {
@@ -130,7 +131,12 @@ func (a *App) designData(r *http.Request, page string, d map[string]any) error {
 		}
 		d["HasBudgetLimits"] = limit > 0
 		if limit > 0 {
-			d["BudgetOverview"] = budgetOverview{Format(limit, a.base), Format(used, a.base), Format(max(0, limit-used), a.base), percentLabel(used, limit), p.Label, limit > 0 && used > limit, max(0, daysUntil(p.To, a.today()))}
+			d["BudgetOverview"] = budgetOverview{
+				Limit: Format(limit, a.base), Used: Format(used, a.base),
+				Remaining: Format(max(0, limit-used), a.base), Excess: Format(max(0, used-limit), a.base),
+				Percent: percentLabel(used, limit), Over: used > limit,
+				Ahead: aheadOfCycle(used, limit, p, a.today()),
+			}
 		}
 		rows := budgetRows(cats, spend, rates, a.base)
 		d["BudgetRows"] = rows
@@ -216,7 +222,7 @@ func (a *App) designData(r *http.Request, page string, d map[string]any) error {
 			}
 			total += n
 		}
-		d["MonthlyTotal"] = Format(total, a.base)
+		d["MonthlyTotal"] = FormatAverage(total, a.base)
 		d["ActiveCount"] = active
 		d["PausedCount"] = len(items) - active
 		d["SubscriptionMissingRates"] = missing
@@ -257,6 +263,39 @@ func (a *App) designData(r *http.Request, page string, d map[string]any) error {
 	}
 
 	return nil
+}
+
+// setCycle mengisi posisi hari ini di dalam periodenya, dipakai meteran di
+// Beranda, Anggaran, dan Transaksi. Periode tanpa batas ("Seluruh waktu")
+// tidak punya panjang, jadi kuncinya dibiarkan kosong.
+func setCycle(d map[string]any, p Periode, today time.Time) {
+	if p.From.IsZero() || p.To.IsZero() {
+		return
+	}
+	days := daysUntil(p.To, p.From)
+	d["CycleDays"] = days
+	d["CycleDay"] = max(0, min(days, daysUntil(today, p.From)+1))
+	d["CycleRemaining"] = max(0, min(days, daysUntil(p.To, today)-1))
+	d["CycleFuture"] = hari(today).Before(hari(p.From))
+	d["CycleEnded"] = !hari(today).Before(hari(p.To))
+}
+
+// aheadOfCycle: pengeluaran mendahului harinya. Hanya berarti selama periodenya
+// berjalan; sesudah selesai yang tersisa cuma lewat batas atau tidak.
+func aheadOfCycle(used, total int64, p Periode, today time.Time) bool {
+	if total <= 0 || p.From.IsZero() || p.To.IsZero() || hari(today).Before(hari(p.From)) || !hari(today).Before(hari(p.To)) {
+		return false
+	}
+	days, day := daysUntil(p.To, p.From), daysUntil(today, p.From)+1
+	return float64(used)*float64(days) > float64(total)*float64(day)
+}
+
+func weekLabel(start, end time.Time) string {
+	month := bulanSingkat[int(end.Month())]
+	if start.Month() == end.Month() {
+		return fmt.Sprintf("%d–%d %s", start.Day(), end.Day(), month)
+	}
+	return fmt.Sprintf("%d %s – %d %s", start.Day(), bulanSingkat[int(start.Month())], end.Day(), month)
 }
 
 func (a *App) periodMetrics(txs []Tx, p Periode, rates map[string]Rate) periodMetrics {
@@ -317,18 +356,7 @@ func (a *App) periodMetrics(txs []Tx, p Periode, rates map[string]Rate) periodMe
 	}
 	m.HasIncome = income > 0
 	m.SpendingRatio = percentLabel(expense, income)
-	m.PaceLabel = "Belum Ada Pemasukan"
-	if m.HasIncome {
-		m.PaceLabel = "Pace Aman"
-		elapsed, duration := daysUntil(a.today(), p.From)+1, daysUntil(p.To, p.From)
-		allowed := 100.0
-		if duration > 0 {
-			allowed = float64(max(0, min(duration, elapsed))) * 100 / float64(duration)
-		}
-		if float64(expense)*100/float64(income) > allowed {
-			m.PaceLabel = "Perlu Dipantau"
-		}
-	}
+	m.PaceAhead = aheadOfCycle(expense, income, p, a.today())
 	m.Transfer = Format(transfer, a.base)
 	for k, n := range daily {
 		prefix := ""
@@ -337,17 +365,22 @@ func (a *App) periodMetrics(txs []Tx, p Periode, rates map[string]Rate) periodMe
 		}
 		m.Daily[k] = prefix + Format(n, a.base)
 	}
+	// Semua bilah memakai skala yang sama, minggu tersibuk sebagai yang
+	// terpanjang; diskalakan per minggu, minggu sepi tampak sama ramainya.
+	peak := int64(1)
+	for i := range weekIn {
+		peak = max(peak, weekIn[i], weekOut[i])
+	}
 	for i := 0; i < 5; i++ {
 		start := p.From.AddDate(0, 0, 7*i)
-		if p.From.IsZero() || !start.Before(p.To) {
+		if p.From.IsZero() || !start.Before(p.To) || hari(start).After(hari(today)) {
 			break
 		}
 		end := start.AddDate(0, 0, 6)
 		if !end.Before(p.To) {
 			end = p.To.AddDate(0, 0, -1)
 		}
-		total := max(int64(1), weekIn[i]+weekOut[i])
-		m.Weeks = append(m.Weeks, weeklyFlow{fmt.Sprintf("Minggu %d (%d–%d %s)", i+1, start.Day(), end.Day(), bulanID[int(end.Month())]), Format(weekIn[i], a.base), Format(weekOut[i], a.base), int(weekIn[i] * 100 / total), int(weekOut[i] * 100 / total)})
+		m.Weeks = append(m.Weeks, weeklyFlow{weekLabel(start, end), Format(weekIn[i], a.base), Format(weekOut[i], a.base), int(float64(weekIn[i]) * 100 / float64(peak)), int(float64(weekOut[i]) * 100 / float64(peak))})
 	}
 	total := partnerTotal
 	for name, count := range people {
@@ -543,7 +576,7 @@ func viewDebtCards(parties []PartyView, txs []Tx) []debtCard {
 				last := ""
 				for _, tx := range txs {
 					if tx.PartyID == party.ID {
-						last = kindLabel[tx.Kind] + " " + Format(tx.AmountMinor, tx.WalletCur) + " · " + tanggalPendek(tx.Date)
+						last = kindLabel[tx.Kind] + " " + Format(tx.AmountMinor, tx.WalletCur) + " pada " + tanggalPendek(tx.Date)
 						break
 					}
 				}
@@ -553,9 +586,9 @@ func viewDebtCards(parties []PartyView, txs []Tx) []debtCard {
 		}
 		for _, bal := range party.Saldo {
 			for _, direction := range []string{"hutang", "piutang"} {
-				remaining, kind, action := bal.HutangMinor, "debt_in", "Bayar Hutang"
+				remaining, kind, action := bal.HutangMinor, "debt_in", "Bayar"
 				if direction == "piutang" {
-					remaining, kind, action = bal.PiutangMinor, "loan_out", "Catat Penerimaan Dana"
+					remaining, kind, action = bal.PiutangMinor, "loan_out", "Terima"
 				}
 				if remaining == 0 {
 					continue
@@ -570,7 +603,7 @@ func viewDebtCards(parties []PartyView, txs []Tx) []debtCard {
 						original += t.AmountMinor
 					}
 					if last == "" {
-						last = kindLabel[t.Kind] + " " + Format(t.AmountMinor, t.WalletCur) + " · " + tanggalPendek(t.Date)
+						last = kindLabel[t.Kind] + " " + Format(t.AmountMinor, t.WalletCur) + " pada " + tanggalPendek(t.Date)
 					}
 				}
 				due := ""
@@ -578,7 +611,7 @@ func viewDebtCards(parties []PartyView, txs []Tx) []debtCard {
 					due = tanggalPendek(party.DueOn.Time)
 				}
 				if remaining < 0 {
-					action = "Lihat riwayat lebih bayar"
+					action = "Lihat riwayat"
 				}
 				cards = append(cards, debtCard{
 					PartyView: party, Original: Format(original, bal.Currency), Remaining: Format(remaining, bal.Currency),

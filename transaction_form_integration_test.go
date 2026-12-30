@@ -221,7 +221,7 @@ func TestTransactionFormsAndWalletlessDebtEdits(t *testing.T) {
 		if w.Code != http.StatusOK {
 			t.Fatalf("transfer form: status %d, body %s", w.Code, w.Body.String())
 		}
-		for _, marker := range []string{`aria-label="Jenis transaksi"`, `class="seg-opt on" href="/transaksi/baru?jenis=transfer"`, `name="nominal_keluar"`, `value="100"`, `data-live-amount`, `Simpan Transaksi`} {
+		for _, marker := range []string{`aria-label="Jenis transaksi"`, `class="seg-opt on" href="/transaksi/baru?jenis=transfer"`, `name="nominal_keluar"`, `value="100"`, `data-live-amount`, `Simpan transaksi`} {
 			if !strings.Contains(w.Body.String(), marker) {
 				t.Errorf("transfer form missing %s", marker)
 			}

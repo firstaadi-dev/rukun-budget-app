@@ -137,7 +137,7 @@ func (s *Store) getTxs(ctx context.Context, params sqlcdb.GetTransactionsParams)
 	for i, row := range rows {
 		investmentName := row.InvestmentName
 		if row.InvestmentVariant != "" {
-			investmentName += " · " + row.InvestmentVariant
+			investmentName += " " + row.InvestmentVariant
 		}
 		out[i] = Tx{ID: row.ID, Kind: row.Kind, Date: row.OccurredOn.Time,
 			WalletID: row.WalletID, WalletName: row.WalletName, WalletCur: row.WalletCur,

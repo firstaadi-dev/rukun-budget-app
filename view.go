@@ -251,7 +251,7 @@ type TxView struct {
 	Tx
 	Desc        string // "Belanja — Belanja mingguan" atau catatan transfer
 	ShortDesc   string
-	WalletLabel string // "Tunai" atau "BCA → Tabungan USD"
+	WalletLabel string // "Tunai" atau "BCA ke Tabungan USD"
 	DateLabel   string
 	Amount      string // sudah bertanda: "+Rp15.000.000" / "-Rp450.000"
 	Tone        string // in | out | neutral, dipakai sebagai kelas CSS
@@ -260,17 +260,17 @@ type TxView struct {
 
 // debtLabel: nama jenis hutang piutang seperti yang dibaca user.
 var debtLabel = map[string]string{
-	"debt_in":  "Hutang",
-	"debt_pay": "Bayar Hutang",
-	"loan_out": "Piutang",
-	"loan_in":  "Terima Piutang",
+	"debt_in":  "Hutang ke",
+	"debt_pay": "Bayar hutang ke",
+	"loan_out": "Piutang ke",
+	"loan_in":  "Pelunasan dari",
 }
 
 func viewTx(t Tx, today time.Time) TxView {
 	v := TxView{Tx: t, DateLabel: labelTanggal(t.Date, today)}
 
 	if t.IsDebt() {
-		v.ShortDesc = debtLabel[t.Kind] + " · " + t.PartyName
+		v.ShortDesc = debtLabel[t.Kind] + " " + t.PartyName
 		v.Desc = v.ShortDesc
 		if t.Note != "" {
 			v.Desc += " — " + t.Note
@@ -321,7 +321,7 @@ func viewTx(t Tx, today time.Time) TxView {
 			v.Desc = "Transfer antar dompet"
 		}
 		v.ShortDesc = v.Desc
-		v.WalletLabel = t.WalletName + " → " + t.ToWalletName
+		v.WalletLabel = t.WalletName + " ke " + t.ToWalletName
 		v.Amount = "-" + Format(t.AmountMinor, t.WalletCur)
 		v.Tone = "neutral"
 		v.RateLabel = t.Rate().String()
@@ -370,7 +370,7 @@ func groupTxs(vs []TxView) []TxGroup {
 		}
 		full := tanggalPanjang(v.Date)
 		if v.DateLabel == "Hari ini" || v.DateLabel == "Kemarin" {
-			full = v.DateLabel + " • " + full
+			full = v.DateLabel + ", " + full
 		}
 		out = append(out, TxGroup{FullLabel: full, Label: v.DateLabel, Items: []TxView{v}})
 	}
@@ -548,7 +548,7 @@ func categoryRows(sums map[string]int64, base string) ([]CategoryRow, int64) {
 		}
 		rows[i].Share, rows[i].Offset, rows[i].Palette = share, offset, i%colors
 		if total > 0 {
-			rows[i].ShareLabel = fmt.Sprintf("%.1f%%", float64(sums[rows[i].Name])*100/float64(total))
+			rows[i].ShareLabel = persen(percentLabel(sums[rows[i].Name], total))
 		} else {
 			rows[i].ShareLabel = "0%"
 		}

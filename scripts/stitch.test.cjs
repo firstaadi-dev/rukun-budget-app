@@ -88,3 +88,36 @@ test('a real offline state keeps the form and shows the notice', async () => {
   assert.equal(toastEl.hidden, false);
   assert.match(toastEl.textContent, /Koneksi terputus/);
 });
+
+function offlineNotice(onLine, fetchResult) {
+  const attributes = {}, classes = {}, asked = [];
+  const note = { setAttribute: (name, value) => { attributes[name] = value; }, removeAttribute: name => { delete attributes[name]; } };
+  runInNewContext(readFileSync(`${__dirname}/../static/stitch.js`, 'utf8'), {
+    $: selector => selector === '.offline-note' ? note : null,
+    $$: () => [],
+    document: { body: { dataset: {}, classList: { contains: () => false, toggle(name, on) { classes[name] = on; } } } },
+    window: { addEventListener() {} },
+    navigator: { onLine },
+    location: { host: 'localhost' },
+    matchMedia: () => ({ matches: false }),
+    fetch: async url => { asked.push(url); if (fetchResult instanceof Error) throw fetchResult; return { ok: fetchResult }; },
+  });
+  return new Promise(resolve => setImmediate(() => resolve({ attributes, classes, asked })));
+}
+
+test('the offline bar trusts the server over the browser', async () => {
+  const { attributes, classes, asked } = await offlineNotice(false, true);
+  assert.deepEqual(asked, ['/healthz']);
+  assert.equal(classes.offline, false);
+  assert.equal(attributes.role, undefined);
+});
+
+test('the offline bar is announced only while the connection is down', async () => {
+  const down = await offlineNotice(false, new TypeError('Failed to fetch'));
+  assert.equal(down.classes.offline, true);
+  assert.equal(down.attributes.role, 'status');
+  const up = await offlineNotice(true, true);
+  assert.deepEqual(up.asked, []);
+  assert.equal(up.classes.offline, false);
+  assert.equal(up.attributes.role, undefined);
+});

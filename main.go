@@ -416,7 +416,7 @@ func staticHandler() http.Handler {
 }
 
 var tmplFuncs = template.FuncMap{
-	"initials": initials, "di": designIcon, "categoryIcon": categoryIcon, "serviceIcon": serviceIcon, "dateOnly": tanggalPendek, "daysUntil": daysUntil, "pct": percentLabel, "compactPeriod": compactPeriod, "periodEnd": func(p Periode) string {
+	"initials": initials, "di": designIcon, "categoryIcon": categoryIcon, "serviceIcon": serviceIcon, "dateOnly": tanggalPendek, "daysUntil": daysUntil, "pct": percentLabel, "persen": persen, "periodTitle": periodTitle, "periodEnd": func(p Periode) string {
 		if p.To.IsZero() {
 			return ""
 		}

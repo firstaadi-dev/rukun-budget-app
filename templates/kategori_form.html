@@ -2,8 +2,8 @@
 <form method="post" action="{{.Action}}" class="stack ledger-form">
 
   <div class="field">
-    <label>Jenis</label>
-    <div class="seg">
+    <span class="label" id="jenis-label">Jenis</span>
+    <div class="seg" role="radiogroup" aria-labelledby="jenis-label">
       {{range $.Kinds}}
         <label class="seg-opt">
           <input type="radio" name="jenis" value="{{.Value}}"
@@ -16,17 +16,17 @@
       {{/* Jenis dikunci saat mengubah: transaksi lama dicocokkan lewat pasangan
            jenis dan nama, jadi memindahkannya akan memutus kaitan itu. */}}
       <input type="hidden" name="jenis" value="{{.Form.jenis}}">
-      <p class="hint">Jenis kategori tidak bisa diubah. Hapus lalu buat baru kalau perlu.</p>
+      <p class="hint">Jenis kategori tidak bisa diubah.</p>
     {{end}}
   </div>
 
   <div class="field">
-    <label for="nama">Nama Kategori</label>
+    <label for="nama">Nama kategori</label>
     <input class="input" id="nama" name="nama" required autofocus
-           value="{{.Form.nama}}" placeholder="Pendidikan Anak">
-    {{if .ID}}<p class="hint">Mengubah nama ikut memperbarui semua transaksi yang memakainya.</p>{{end}}
+           value="{{.Form.nama}}" placeholder="Sekolah">
+    {{if .ID}}<p class="hint">Semua transaksi yang memakai kategori ini ikut berganti nama.</p>{{end}}
   </div>
 
-  <button type="submit" class="btn btn-primary btn-block">Simpan Kategori</button>
+  <button type="submit" class="btn btn-primary btn-block">Simpan kategori</button>
 </form>
 {{end}}

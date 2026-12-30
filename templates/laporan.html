@@ -1,5 +1,52 @@
 {{define "content"}}
-<div class="stack-lg stitch-report"><div class="periode report-period"><a class="header-button" href="/laporan?periode={{.Period.Prev}}" aria-label="Periode sebelumnya">‹</a><form method="get"><label>{{di "calendar"}}<input type="month" name="periode" aria-label="Periode laporan" value="{{.Period.Nilai}}" onchange="this.form.submit()"></label></form><a class="header-button" href="/laporan?periode={{.Period.Next}}" aria-label="Periode berikutnya">›</a></div><section class="report-highlights"><div class="card"><span class="row-ic t-in">{{di "invest"}}</span><span class="text-muted">Pemasukan Bersih</span><strong>{{.Breakdown.TotalIn}}</strong><span class="small m-in">● {{.Metrics.InCount}} transaksi</span></div><div class="card"><span class="row-ic t-out">{{di "invest"}}</span><span class="text-muted">Pengeluaran Total</span><strong>{{.Breakdown.TotalOut}}</strong><span class="small m-out">● {{.Metrics.OutCount}} transaksi</span></div></section><section class="card balance-hero report-net"><div class="hero-label"><span>{{di "wallet"}} Arus Kas Bersih {{if eq .Breakdown.NetTone "in"}}(Surplus){{else if eq .Breakdown.NetTone "out"}}(Defisit){{end}}</span><span class="hero-badge">{{if eq .Breakdown.NetTone "out"}}Perlu Perhatian{{else}}Seimbang{{end}}</span></div><div class="big-figure">{{.Breakdown.Net}}</div><div class="hero-message budget-pair"><span>Rata-rata pengeluaran</span><strong>{{.AvgDaily}} / hari</strong></div></section><section class="card savings-rate"><span class="row-ic t-in">{{di "cash"}}</span><div class="row-main"><h4>Rasio Tersimpan</h4>{{if .SavingTargetReached}}<span class="tag tag-accent-2">Target Terlampaui</span>{{end}}<p class="small text-muted">Target {{.SavingTarget}}% dari pemasukan tersimpan.</p></div><strong>{{.SavingRate}}</strong></section>
-<section class="card weekly-trend"><div class="sec-head"><div><h4>Tren Arus Kas Mingguan</h4><span class="small text-muted">Pemasukan vs Pengeluaran</span></div><div class="small"><span class="m-in">● Masuk</span> <span class="m-out">● Keluar</span></div></div>{{range .Metrics.Weeks}}<div class="weekly-row"><div class="budget-pair small"><strong>{{.Label}}</strong><span><span class="m-in">{{.In}}</span> vs <span class="m-out">{{.Out}}</span></span></div><div class="weekly-track"><span class="weekly-in" style="width:{{.InWidth}}%"></span><span class="weekly-out" style="width:{{.OutWidth}}%"></span></div></div>{{end}}<p class="soft-note small">{{di "info"}}<span>Transfer antar dompet ({{.Metrics.Transfer}}) dikecualikan agar tidak dihitung ganda sebagai pemasukan atau pengeluaran.</span></p></section>
-<section class="card partner-activity"><div class="sec-head"><h4>Aktivitas Pencatatan Bersama</h4><span class="tag tag-neutral">{{.TransactionCount}} Transaksi Pemasukan &amp; Pengeluaran</span></div>{{range .Metrics.Partners}}<div class="activity-row"><span class="avatar">{{initials .Name}}</span><strong>{{.Name}}</strong><span class="small text-muted">{{.Count}} transaksi · {{.Share}}%</span><progress value="{{.Share}}" max="100"></progress></div>{{else}}<p class="hint">Belum ada aktivitas pada periode ini.</p>{{end}}<p class="tiny text-muted">Data periode yang dipilih · diperbarui saat halaman dibuka</p></section>
-<section class="card category-expenses"><div class="sec-head"><div><h4>Kategori Pengeluaran</h4><span class="small text-muted">Alokasi pengeluaran riil {{.Period.Label}}</span></div><a href="/transaksi?jenis=expense&periode={{.Period.Nilai}}">Rincian ›</a></div>{{range .Breakdown.Expense}}<a class="expense-category" href="/transaksi?jenis=expense&periode={{$.Period.Nilai}}&kategori={{urlquery .Name}}"><div class="sec-head"><span class="row-ic">{{di (categoryIcon .Name)}}</span><strong class="row-main">{{.Name}}</strong><strong>{{.Amount}} <small class="text-muted">({{.ShareLabel}})</small></strong></div><progress value="{{.Share}}" max="100"></progress></a>{{else}}<p class="hint">Belum ada pengeluaran periode ini.</p>{{end}}</section>{{with .Breakdown.Unconverted}}<p class="note">Mata uang tanpa kurs belum ikut dijumlahkan: {{range .}}{{.}} {{end}}</p>{{end}}</div>{{end}}
+<div class="stack-lg">
+  <section class="stack-sm">
+    {{template "period-nav" dict "Period" .Period "Options" .PeriodOptions "Label" "Periode laporan"}}
+    <h2 class="text-muted">{{if eq .Breakdown.NetTone "out"}}Kurang dari pemasukan{{else}}Sisa pemasukan{{end}}</h2>
+    <div class="fig-box"><strong class="fig" style="--len:{{len .Breakdown.Net}}">{{.Breakdown.Net}}</strong></div>
+    <dl class="ledger ledger-narrow">
+      <div><dt>Pemasukan<small>{{.Metrics.InCount}} transaksi</small></dt><dd class="m-in">{{.Breakdown.TotalIn}}</dd></div>
+      <div><dt>Pengeluaran<small>{{.Metrics.OutCount}} transaksi{{with .AvgDaily}}, rata-rata {{.}} per hari{{end}}</small>{{with .ExpenseChange}}<small>{{.}}</small>{{end}}</dt><dd>{{.Breakdown.TotalOut}}</dd></div>
+      <div><dt>Tersimpan dari pemasukan<small>Target {{.SavingTarget}}%{{if .SavingTargetReached}}, tercapai{{end}}</small></dt><dd>{{.SavingRate}}</dd></div>
+    </dl>
+    {{with .Breakdown.Unconverted}}<p class="note">{{range .}}{{.}} {{end}}belum ikut dijumlahkan karena kursnya belum ada.</p>{{end}}
+  </section>
+
+  <div class="cols">
+    <section>
+      <div class="sec-head"><h2>Pengeluaran per kategori</h2><a href="/transaksi?jenis=expense&periode={{.Period.Nilai}}">Lihat transaksi</a></div>
+      <div class="list">
+        {{range .Breakdown.Expense}}
+        <a class="flow row-link" href="/transaksi?jenis=expense&periode={{$.Period.Nilai}}&kategori={{urlquery .Name}}">
+          <div><strong class="row-title">{{.Name}}</strong><strong class="row-amt">{{.Amount}}</strong></div>
+          <div><span class="flow-track"><span style="width:{{.Percent}}%"></span></span><small class="text-muted">{{.ShareLabel}}</small></div>
+        </a>
+        {{else}}<p class="empty">Belum ada pengeluaran di periode ini.</p>{{end}}
+      </div>
+    </section>
+
+    <div class="stack-lg">
+      <section>
+        <div class="sec-head"><h2>Arus kas per minggu</h2><span class="legend"><span class="is-in">Masuk</span><span>Keluar</span></span></div>
+        <div class="list">
+          {{range .Metrics.Weeks}}
+          <div class="flow">
+            <strong class="row-title">{{.Label}}</strong>
+            <div><span class="flow-track"><span class="is-in" style="width:{{.InWidth}}%"></span></span><span class="amt m-in">{{.In}}</span></div>
+            <div><span class="flow-track"><span style="width:{{.OutWidth}}%"></span></span><span class="amt">{{.Out}}</span></div>
+          </div>
+          {{else}}<p class="empty">Periode ini belum berjalan.</p>{{end}}
+        </div>
+        <p class="hint">Transfer antar dompet ({{.Metrics.Transfer}}) tidak dihitung.</p>
+      </section>
+
+      {{if and .Metrics.Partners (not .User.IsPersonal)}}
+      <section>
+        <div class="sec-head"><h2>Siapa yang mencatat</h2></div>
+        <dl class="ledger">{{range .Metrics.Partners}}<div><dt>{{.Name}}</dt><dd>{{.Count}} transaksi</dd></div>{{end}}</dl>
+      </section>
+      {{end}}
+    </div>
+  </div>
+</div>
+{{end}}

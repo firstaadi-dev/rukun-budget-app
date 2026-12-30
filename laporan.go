@@ -31,14 +31,11 @@ func (a *App) report(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	current := breakdown(spend, rates, a.base, p.Label)
-	prevFrom, prevTo := p.From.AddDate(0, -1, 0), p.To.AddDate(0, -1, 0)
-	prevLabel := bacaPeriodeKustom(prevFrom.Format(formatPeriode), "", "", a.today(), f.PeriodStartDay).Label
-	prevSpend, err := a.store.CategorySpending(r.Context(), family(r), prevFrom, prevTo)
+	change, err := a.expenseChange(r, p, current.TotalOutMinor, rates, f.PeriodStartDay)
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
-	prev := breakdown(prevSpend, rates, a.base, "")
 	count, err := a.store.ReportTransactionCount(r.Context(), family(r), p.From, p.To)
 	if err != nil {
 		a.fail(w, r, err)
@@ -58,27 +55,45 @@ func (a *App) report(w http.ResponseWriter, r *http.Request) {
 		days = 1
 	}
 	avg := (current.TotalOutMinor + int64(days)/2) / int64(days)
-	change := "Sama dengan " + prevLabel
-	if prev.TotalOutMinor == 0 && current.TotalOutMinor > 0 {
-		change = "Ada pengeluaran baru dibanding " + prevLabel
-	} else if prev.TotalOutMinor > 0 {
-		pct := float64(current.TotalOutMinor-prev.TotalOutMinor) * 100 / float64(prev.TotalOutMinor)
-		if pct > 0 {
-			change = fmt.Sprintf("Naik %.1f%% dibanding %s", pct, prevLabel)
-		} else if pct < 0 {
-			change = fmt.Sprintf("Turun %.1f%% dibanding %s", -pct, prevLabel)
-		}
-	}
 	savingRate := "—"
 	if current.TotalInMinor > 0 {
-		savingRate = fmt.Sprintf("%.1f%%", float64(current.TotalInMinor-current.TotalOutMinor)*100/float64(current.TotalInMinor))
+		savingRate = persen(percentLabel(current.TotalInMinor-current.TotalOutMinor, current.TotalInMinor))
 	}
 	a.render(w, r, "laporan.html", map[string]any{
-		"Title": "Laporan Finansial", "Nav": "laporan", "Period": p,
-		"Breakdown": current, "TransactionCount": count, "AvgDaily": Format(avg, a.base),
+		"Title": "Laporan", "Nav": "laporan", "Period": p,
+		"Breakdown": current, "TransactionCount": count, "AvgDaily": FormatAverage(avg, a.base),
 		"SavingRate": savingRate, "ExpenseChange": change,
 		"Budgets": budgetRows(cats, spend, rates, a.base), "Base": a.base,
 	})
+}
+
+// expenseChange membandingkan pengeluaran periode ini dengan periode
+// sebelumnya. Periode yang masih berjalan dibandingkan dengan jumlah hari awal
+// yang sama; enam hari melawan sebulan penuh selalu terbaca "turun".
+func (a *App) expenseChange(r *http.Request, p Periode, outMinor int64, rates map[string]Rate, startDay int) (string, error) {
+	if a.today().Before(p.To) {
+		insight, err := a.spendingInsight(r, p, startDay)
+		return strings.TrimSuffix(insight, "."), err
+	}
+	previous := bacaPeriodeKustom(p.Prev, "", "", a.today(), startDay)
+	spend, err := a.store.CategorySpending(r.Context(), family(r), previous.From, previous.To)
+	if err != nil {
+		return "", err
+	}
+	return expenseChangeLabel(outMinor, breakdown(spend, rates, a.base, "").TotalOutMinor, periodTitle(previous)), nil
+}
+
+func expenseChangeLabel(current, previous int64, previousLabel string) string {
+	switch diff := current - previous; {
+	case diff == 0:
+		return "Sama dengan " + previousLabel
+	case previous == 0:
+		return "Tidak ada pengeluaran pada " + previousLabel
+	case diff > 0:
+		return fmt.Sprintf("Naik %s dibanding %s", persen(percentLabel(diff, previous)), previousLabel)
+	default:
+		return fmt.Sprintf("Turun %s dibanding %s", persen(percentLabel(-diff, previous)), previousLabel)
+	}
 }
 
 // csvText mencegah teks bebas pengguna menjadi rumus saat berkas dibuka di

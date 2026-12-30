@@ -1,30 +1,29 @@
 {{define "content"}}
-<div class="stack-lg subscription-page">
-  <section class="card balance-hero subscription-total">
-    <div class="hero-label"><span>Total Beban Langganan</span><span class="hero-badge">● {{.ActiveCount}} Layanan Aktif</span></div>
-    <div class="subscription-total-row"><div class="big-figure">{{.MonthlyTotal}} <small>/ bln</small></div><div class="subscription-family"><span class="avatar-group">{{range $i,$m:=.FamilyMembers}}{{if lt $i 2}}{{template "member-avatar" $m}}{{end}}{{end}}</span><span>Tagihan rutin keluarga</span></div></div>
+<div class="stack-lg">
+  <section class="stack-sm">
+    <h2 class="text-muted">Rata-rata per bulan</h2>
+    {{with .MonthlyTotal}}<div class="fig-box"><strong class="fig" style="--len:{{len .}}">{{.}}</strong></div>{{end}}
+    <p class="hint">Rukun hanya mengingatkan dan mencatat. Pembayarannya tetap lewat layanan masing-masing.</p>
+    {{with .SubscriptionMissingRates}}<p class="note">Total belum termasuk {{range $cur,$v:=.}}{{$cur}} {{end}}karena kursnya belum ada.</p>{{end}}
   </section>
-  <p class="soft-note subscription-info">{{di "info"}}<span>Rukun mencatat tagihan berulang untuk kesiapan dana. Pembayaran tetap dilakukan langsung di penyedia layanan masing-masing.</span></p>
-  {{with .SubscriptionMissingRates}}<p class="note">Total belum termasuk {{range $cur,$v:=.}}{{$cur}} {{end}} karena kurs belum tersedia.</p>{{end}}
-  <nav class="filter-pills" data-filter-group="subscriptions" aria-label="Status langganan"><button type="button" class="active" data-filter="all">Semua ({{len .Items}})</button><button type="button" data-filter="active">Aktif ({{.ActiveCount}})</button><button type="button" data-filter="paused">Dijeda ({{.PausedCount}})</button></nav>
-  <div class="subscription-grid" aria-label="Daftar langganan berulang">
-    {{range .Items}}
-    <article class="card subscription-item{{if not .Active}} subscription-paused{{end}}" data-filter-item="subscriptions" data-filter-value="{{if .Active}}active{{else}}paused{{end}}">
-      <div class="subscription-head">
-        <span class="service-mark service-{{serviceIcon .Name}}">{{if eq (serviceIcon .Name) "movie"}}{{initials .Name}}{{else}}{{di (serviceIcon .Name)}}{{end}}</span>
-        <div class="row-main"><div class="subscription-title"><strong title="{{.Name}}">{{.Name}}</strong><span class="tag {{if .Active}}tag-accent-2{{else}}tag-neutral{{end}}">{{if .Active}}Aktif{{else}}Dijeda{{end}}</span></div><span class="subscription-wallet text-muted" title="{{.WalletName}} · {{.Category}}">{{di "wallet"}} <span>{{.WalletName}}</span></span></div>
-        <div class="subscription-amount"><strong>{{.Amount}}</strong><small>/ {{if eq .IntervalMonths 12}}thn{{else if eq .IntervalMonths 1}}bln{{else}}{{.IntervalMonths}} bln{{end}}</small></div>
-      </div>
-      <div class="subscription-footer">
-        <div class="subscription-date{{if and .Active (le (daysUntil .NextDate.Time $.Today) 3)}} due-soon{{end}}" title="{{.Category}} · Siklus {{.IntervalMonths}} bulan"><span>{{di "calendar"}} <span>{{if .Active}}Jatuh tempo{{else}}Jadwal{{end}} <b>{{.NextLabel}}</b>{{if and .Active (le (daysUntil .NextDate.Time $.Today) 3)}} <span>({{if lt (daysUntil .NextDate.Time $.Today) 0}}terlambat {{neg (daysUntil .NextDate.Time $.Today)}} hari{{else}}{{daysUntil .NextDate.Time $.Today}} hari lagi{{end}})</span>{{end}}</span></span></div>
-        <div class="subscription-actions">
-          {{if .Active}}<form method="post" action="/subscription/{{.ID}}/bayar" onsubmit="return confirm('Catat pembayaran {{.Name}} sebesar {{.Amount}}?')"><button type="submit" class="btn btn-secondary" aria-label="Catat pembayaran {{.Name}}">{{di "check"}} Catat</button></form>{{else}}<form method="post" action="/subscription/{{.ID}}/status"><button type="submit" class="btn btn-secondary" aria-label="Aktifkan kembali {{.Name}}">▷ Aktifkan</button></form>{{end}}
-          <details class="menu"><summary class="header-button" aria-label="Kelola langganan {{.Name}}">{{di "dots"}}</summary><div class="menu-pop card"><a href="/subscription/{{.ID}}/ubah">Ubah Langganan</a><form method="post" action="/subscription/{{.ID}}/status"><button type="submit" class="linkish">{{if .Active}}Jeda{{else}}Aktifkan{{end}}</button></form><form method="post" action="/subscription/{{.ID}}/hapus" onsubmit="return confirm('Hapus langganan ini?')"><button type="submit" class="linkish m-out">Hapus</button></form></div></details>
+  <section>
+    <div class="sec-head"><h2>Tagihan rutin</h2><a href="/subscription/baru">Tambah langganan</a></div>
+    <nav class="tabs" data-filter-group="subscriptions" aria-label="Status langganan"><button type="button" class="active" data-filter="all">Semua</button><button type="button" data-filter="active">Aktif{{with .ActiveCount}} ({{.}}){{end}}</button><button type="button" data-filter="paused">Dijeda{{with .PausedCount}} ({{.}}){{end}}</button></nav>
+    <div class="list">
+      {{range .Items}}{{$days := daysUntil .NextDate.Time $.Today}}
+      <article class="item subscription-item{{if not .Active}} dimmed{{end}}" data-filter-item="subscriptions" data-filter-value="{{if .Active}}active{{else}}paused{{end}}">
+        <div class="item-head">
+          <div class="row-main"><strong class="row-title">{{.Name}}</strong><span class="row-sub">{{.WalletName}}{{with .Category}}, {{. | lower}}{{end}}</span></div>
+          <span class="row-end"><strong class="row-amt">{{.Amount}}</strong><small>{{if eq .IntervalMonths 12}}per tahun{{else if eq .IntervalMonths 1}}per bulan{{else}}per {{.IntervalMonths}} bulan{{end}}</small></span>
+          <details class="menu"><summary class="icon-btn" aria-label="Kelola langganan {{.Name}}">{{di "dots"}}</summary><div class="menu-pop"><a href="/subscription/{{.ID}}/ubah">Ubah langganan</a><form method="post" action="/subscription/{{.ID}}/status"><button type="submit" class="linkish">{{if .Active}}Jeda{{else}}Aktifkan{{end}}</button></form><form method="post" action="/subscription/{{.ID}}/hapus" onsubmit="return confirm('Hapus langganan ini?')"><button type="submit" class="linkish m-out">Hapus</button></form></div></details>
         </div>
-      </div>
-    </article>
-    {{else}}<p class="empty">Belum ada langganan. Tambahkan tagihan rutin pertama.</p>{{end}}
-  </div>
-  <div class="subscription-add-actions"><a class="btn btn-primary btn-block add-subscription" href="/subscription/baru">{{di "plus"}} Tambah Langganan Baru</a></div>
+        <div class="item-line">
+          <span class="subscription-date">{{if .Active}}{{if lt $days 0}}<span class="m-out">Telat {{neg $days}} hari,</span>{{else if eq $days 0}}<span class="mark">Hari ini,</span>{{else if le $days 3}}<span class="mark">{{$days}} hari lagi,</span>{{else}}Berikutnya{{end}}{{else}}Dijeda, jadwal terakhir{{end}} <b>{{.NextLabel}}</b></span>
+          {{if .Active}}<form method="post" action="/subscription/{{.ID}}/bayar" onsubmit="return confirm('Catat pembayaran {{.Name}} sebesar {{.Amount}}?')"><button type="submit" class="btn" aria-label="Catat pembayaran {{.Name}}">Catat bayar</button></form>{{else}}<form method="post" action="/subscription/{{.ID}}/status"><button type="submit" class="btn" aria-label="Aktifkan kembali {{.Name}}">Aktifkan</button></form>{{end}}
+        </div>
+      </article>
+      {{else}}<p class="empty">Belum ada langganan. <a href="/subscription/baru">Tambah tagihan rutin pertama</a>, misalnya internet atau listrik.</p>{{end}}
+    </div>
+  </section>
 </div>
 {{end}}

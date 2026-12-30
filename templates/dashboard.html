@@ -1,12 +1,54 @@
 {{define "content"}}
 <div class="stack-lg stitch-dashboard">
- <div class="greet"><div><h4>Halo, {{if .User.IsPersonal}}{{.User.Name}}{{else}}{{.Family}}{{end}}</h4><p class="small text-muted">{{if .User.IsPersonal}}Ringkasan keuangan pribadi{{else}}Ringkasan keuangan bersama{{end}}</p></div><button type="button" class="amount-toggle" data-privacy-toggle aria-pressed="false" aria-label="Sembunyikan nominal di Beranda">Sembunyikan nominal</button></div>
- <section class="card period-spending"><div class="sec-head"><div><h5>Pengeluaran periode</h5><span class="small text-muted">{{.Breakdown.Periode}}</span></div><a class="small" href="/transaksi">Lihat transaksi</a></div><strong class="period-total" data-privacy-amount>{{.Breakdown.TotalOut}}</strong>{{with .SpendingInsight}}<p class="spending-insight" data-privacy-amount>{{.}}</p>{{end}}{{with .BudgetOverview}}<div class="period-budget"><div><span class="small text-muted">Sisa pada pos yang dianggarkan</span><strong class="period-remaining" data-privacy-amount>{{.Remaining}}</strong></div><a href="/anggaran">Atur anggaran</a></div><div class="budget-pair small"><span>Terpakai <strong data-privacy-amount>{{.Used}}</strong></span><span>Batas <strong data-privacy-amount>{{.Limit}}</strong></span></div><progress value="{{.Percent}}" max="100" aria-label="Persentase anggaran terpakai"></progress><p class="small text-muted">{{if .Over}}Batas periode terlampaui.{{else}}Sisa batas hingga akhir periode.{{end}}</p>{{else}}<div class="period-budget period-budget-empty"><p class="small text-muted">Belum ada batas anggaran untuk periode ini.</p><a href="/anggaran">Atur anggaran</a></div>{{end}}</section>
- <div class="quick"><a href="/transaksi/baru?jenis=expense"><span class="q-ic t-out">{{di "minus"}}</span><strong>Pengeluaran</strong><small>Catat pengeluaran</small></a><a href="/transaksi/baru?jenis=income"><span class="q-ic t-in">{{di "plus"}}</span><strong>Pemasukan</strong><small>Catat pemasukan</small></a><a href="/transaksi/baru?jenis=transfer"><span class="q-ic t-neutral">{{di "transfer"}}</span><strong>Transfer</strong><small>Antar dompet</small></a></div>
- {{if .UpcomingLiabilities}}<section class="upcoming-liabilities"><div class="sec-head"><div><h5>Tagihan dan jatuh tempo</h5><span class="small text-muted">Lewat tempo atau jatuh tempo dalam 7 hari</span></div></div><div class="stack-sm">{{range .UpcomingLiabilities}}<a class="card liability-row" href="{{.Href}}"><span class="row-main"><strong>{{.Title}}</strong><span class="small text-muted">{{.Description}}</span><small class="text-muted">{{if .Overdue}}Lewat jatuh tempo{{else}}Jatuh tempo{{end}} {{.Due}}</small></span><strong class="liability-amount{{if .Overdue}} m-out{{end}}" data-privacy-amount>{{.Amount}}</strong></a>{{end}}</div></section>{{end}}
- {{range .Perhatian}}<section class="attention-card" data-reminder-card="{{.WalletID}}"><span class="row-ic t-warning">{{di "plant"}}</span><div class="attention-content"><div class="sec-head"><span class="card-kicker">Perlu Perhatian</span><span class="tag t-out">{{.Pesan}}</span></div><p>{{.Nama}}</p><strong class="m-out" data-privacy-amount>{{.Nominal}}</strong><div class="attention-actions"><a class="btn" href="/dompet#kredit-{{.WalletID}}">Lihat Tagihan</a><button type="button" class="linkish" data-remind="{{.WalletID}}">Ingatkan Besok</button></div></div></section>{{end}}
- <section class="wallet-overview"><div class="sec-head"><div><h5>Dompet utama</h5><span class="small text-muted">Saldo bersih dompet</span></div><a href="/dompet">Semua dompet</a></div><div class="card balance-hero wallet-balance-hero"><strong class="big-figure" data-privacy-amount>{{.Summary.TotalOwned}}</strong><p class="card-body">Saldo seluruh dompet dikurangi pemakaian kartu kredit. Angka ini bukan batas belanja.</p><div class="hero-stats"><div>{{di "wallet"}}<span>Saldo Dompet<strong data-privacy-amount>{{.Summary.TotalDebit}}</strong></span></div><div>{{di "credit"}}<span>Kredit Terpakai<strong data-privacy-amount>−{{.Summary.TotalCredit}}</strong></span></div></div></div><div class="wallet-strip">{{range .Wallets}}{{if not .IsCredit}}<a class="card mini" href="/dompet"><div class="sec-head"><span class="provider-mark">{{if .Provider}}{{.Provider}}{{else}}{{di .Type}}{{end}}</span>{{if .IsPrimary}}<span class="tag tag-accent-2">Utama</span>{{end}}</div><span class="mini-name">{{.Name}}</span><strong class="mini-amt" data-privacy-amount>{{.Balance}}</strong></a>{{end}}{{else}}<p class="empty"><a href="/dompet/baru">Tambah dompet pertama</a></p>{{end}}</div></section>
- <section><div class="sec-head"><h5>Transaksi terbaru</h5><a href="/transaksi">Semua</a></div><div class="recent-cards">{{range .Recent}}{{template "tx-row" .}}{{else}}<p class="empty">Belum ada transaksi. <a href="/transaksi/baru">Catat transaksi pertama</a>.</p>{{end}}</div></section>
- {{with .Summary.Unconverted}}<p class="note">Saldo {{range .}}{{.}} {{end}} belum dijumlahkan karena kurs belum tersedia.</p>{{end}}
+  <section class="hero period-spending">
+    <div class="sec-head"><div><h2>Pengeluaran</h2>{{with .CurrentPeriod}}<p>{{periodTitle .}}</p>{{end}}</div><button type="button" class="linkish" data-privacy-toggle aria-pressed="false" aria-label="Sembunyikan nominal di Beranda">Sembunyikan</button></div>
+    <div class="hero-split">
+      <div class="stack-sm">
+        <div class="fig-box"><strong class="fig period-total" style="--len:{{len .Breakdown.TotalOut}}" data-privacy-amount>{{.Breakdown.TotalOut}}</strong></div>
+        {{with .SpendingInsight}}<p data-privacy-amount>{{.}}</p>{{end}}
+      </div>
+      {{with .BudgetOverview}}
+      <div class="stack-sm">
+        {{template "meter" dict "Used" .Percent "Over" .Over "Day" $.CycleDay "Days" $.CycleDays "Label" (printf "%s dari batas anggaran terpakai" (persen .Percent))}}
+        <div class="hero-foot">
+          <p>{{if .Over}}<strong>Batas anggaran terlewati.</strong> {{end}}Terpakai {{persen .Percent}} dari batas <strong class="amt" data-privacy-amount>{{.Limit}}</strong>{{if not .Over}}, sisa <strong class="amt" data-privacy-amount>{{.Remaining}}</strong>{{end}}.{{if $.CycleDays}} <span class="nowrap">Hari ke-{{$.CycleDay}}</span> dari {{$.CycleDays}}.{{end}}{{if .Ahead}} Kuning berarti pengeluaran lebih cepat dari harinya.{{end}}</p>
+          <a href="/anggaran">Atur anggaran</a>
+        </div>
+      </div>
+      {{else}}<div class="hero-foot"><p>Belum ada batas anggaran untuk periode ini.</p><a href="/anggaran">Atur anggaran</a></div>{{end}}
+    </div>
+  </section>
+
+  <div class="cols">
+    <div class="stack-lg">
+      <nav class="quick" aria-label="Catat transaksi"><a href="/transaksi/baru?jenis=expense">{{di "minus"}}Pengeluaran</a><a href="/transaksi/baru?jenis=income">{{di "plus"}}Pemasukan</a><a href="/transaksi/baru?jenis=transfer">{{di "transfer"}}Transfer</a></nav>
+      <section class="recent-cards">
+        <div class="sec-head"><h2>Transaksi terbaru</h2><a href="/transaksi">Semua transaksi</a></div>
+        <div class="list">{{range .Recent}}{{template "tx-row" dict "Tx" . "Date" true}}{{else}}<p class="empty">Belum ada transaksi. <a href="/transaksi/baru">Catat yang pertama</a>.</p>{{end}}</div>
+      </section>
+    </div>
+    <div class="stack-lg">
+      {{if or .UpcomingLiabilities .Perhatian}}
+      <section>
+        <div class="sec-head"><h2>Perlu dibayar</h2></div>
+        <div class="list">
+          {{range .UpcomingLiabilities}}<a class="row" href="{{.Href}}"><span class="row-main"><span class="row-title">{{.Title}}</span><span class="row-sub">{{.Description}}, {{if .Overdue}}<span class="m-out">telat {{neg .Days}} hari</span>{{else if eq .Days 0}}<span class="mark">hari ini</span>{{else if eq .Days 1}}<span class="mark">besok</span>{{else if le .Days 3}}<span class="mark">{{.Days}} hari lagi</span>{{else}}{{.Due}}{{end}}</span></span><strong class="row-amt{{if .Overdue}} m-out{{end}}" data-privacy-amount>{{.Amount}}</strong></a>{{end}}
+          {{range .Perhatian}}<div class="item" data-reminder-card="{{.WalletID}}"><div class="item-head"><a class="row-main" href="/dompet#kredit-{{.WalletID}}"><span class="row-title">{{.Nama}}</span></a><strong class="row-amt" data-privacy-amount>{{.Nominal}}</strong></div><div class="item-line"><span class="mark">{{.Pesan}}</span><button type="button" class="linkish" data-remind="{{.WalletID}}">Ingatkan besok</button></div></div>{{end}}
+        </div>
+      </section>
+      {{end}}
+      <section>
+        <div class="sec-head"><h2>Dompet</h2><a href="/dompet">Semua dompet</a></div>
+        <div class="list">
+          {{range .Wallets}}{{if not .IsCredit}}<a class="row" href="/transaksi?dompet={{.ID}}"><span class="row-main"><span class="row-title">{{.Name}}</span>{{if .IsPrimary}}<span class="row-sub">Dompet utama</span>{{end}}</span><strong class="row-amt{{if .Negative}} m-out{{end}}" data-privacy-amount>{{.Balance}}</strong></a>{{end}}{{else}}<p class="empty">Belum ada dompet. <a href="/dompet/baru">Tambah dompet pertama</a>.</p>{{end}}
+        </div>
+        <dl class="ledger">
+          <div><dt>Kredit terpakai</dt><dd data-privacy-amount>{{.Summary.TotalCredit}}</dd></div>
+          <div class="total"><dt>Saldo dikurangi kredit</dt><dd data-privacy-amount>{{.Summary.TotalOwned}}</dd></div>
+        </dl>
+        {{with .Summary.Unconverted}}<p class="hint">Saldo {{range .}}{{.}} {{end}}belum ikut dijumlahkan karena kursnya belum ada.</p>{{end}}
+      </section>
+    </div>
+  </div>
 </div>
 {{end}}

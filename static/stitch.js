@@ -31,7 +31,7 @@ $$('[data-open-dialog]').forEach(button => button.addEventListener('click', even
 }));
 $$('[data-close-dialog]').forEach(button => button.addEventListener('click', () => button.closest('dialog')?.close()));
 $$('dialog').forEach(dialog => {
- const heading = $('h4,h5,h6', dialog);
+ const heading = $('h2', dialog);
  if (heading && !dialog.hasAttribute('aria-label') && !dialog.hasAttribute('aria-labelledby')) { heading.id ||= `${dialog.id}-title`; dialog.setAttribute('aria-labelledby', heading.id); }
  dialog.addEventListener('click', event => { if (event.target === dialog) { const rect = dialog.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close(); } });
  dialog.addEventListener('close', () => dialogOpener?.focus());
@@ -91,9 +91,9 @@ async function compressReceiptImage(file) {
 $$('[data-receipt-input]').forEach(input => {
  let pending = null, revision = 0, waitingSubmission = false;
  const form = input.form;
- const nameLabel = $('[data-receipt-name]', input.closest('label'));
+ const nameLabel = $('[data-receipt-name]', input.closest('.field'));
  const summary = $('[data-receipt-summary]', form);
- const display = message => { nameLabel.textContent = message || 'Foto dikompres otomatis · PDF maksimal 2 MB'; if (summary) { summary.hidden = !message; summary.textContent = message || ''; } };
+ const display = message => { nameLabel.textContent = message || 'Foto dikecilkan otomatis. PDF paling besar 2 MB.'; if (summary) { summary.hidden = !message; summary.textContent = message ? `Struk: ${message}` : ''; } };
  input.addEventListener('change', () => {
   const file = input.files?.[0], current = ++revision;
   input.setCustomValidity('');
@@ -139,8 +139,6 @@ $$('[data-receipt-input]').forEach(input => {
   reserveFooter();
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(reserveFooter).observe(footer);
  }
- const recorder = () => { const selected = $('[name="pencatat"]:checked', form); const label = $('[data-recorder-label]', form); if (selected && label) label.textContent = $('strong', selected.closest('label')).textContent.replace(' (Saya)', ''); };
- form.addEventListener('change', recorder); recorder();
 })();
 (() => {
  const form = $('.expense-form'); if (!form) return;
@@ -158,7 +156,7 @@ $$('[data-receipt-input]').forEach(input => {
   const key = JSON.stringify([category, amount.value, wallet.value, $('[name="tanggal"]', form).value, toggle?.checked, mode?.value, duration?.value]);
   if (key === budgetKey) return; budgetKey = key;
   clearTimeout(timer); controller?.abort(); const current = ++revision;
-  if (!category) { showBudget('', 'Pilih kategori untuk melihat anggaran'); return; }
+  if (!category) { showBudget('', 'Pilih kategori untuk melihat sisa anggaran.'); return; }
   showBudget('', 'Memeriksa anggaran…');
   timer = setTimeout(async () => {
    controller = new AbortController();
@@ -174,12 +172,12 @@ $$('[data-receipt-input]').forEach(input => {
  const update = () => {
   const n = parseNum(amount.value) || 0;
   amount.style.width = `${Math.max(1, (amount.value || amount.placeholder || '0').length) + .5}ch`;
-  const formatted = `${symbol()} ${fmtPlain(n, currency())}`;
+  const formatted = `${symbol()}${fmtPlain(n, currency())}`;
   $('[data-live-amount]', form).textContent = formatted;
-  if (toggle?.checked) { const months = Math.max(2, Number(duration.value) || 3); $('[data-installment-preview]', form).textContent = `${symbol()} ${fmtPlain(mode.value === 'ulang' ? n : n / months, currency())}`; $('[data-installment-help]', form).textContent = mode.value === 'ulang' ? 'Nominal penuh dicatat setiap bulan sesuai durasi yang dipilih.' : 'Pencatatan dibagi rata per bulan ke kategori terkait tanpa membebani arus kas bulan ini sekaligus.'; }
+  if (toggle?.checked) { const months = Math.max(2, Number(duration.value) || 3); $('[data-installment-preview]', form).textContent = `${symbol()}${fmtPlain(mode.value === 'ulang' ? n : n / months, currency())}`; $('[data-installment-help]', form).textContent = mode.value === 'ulang' ? 'Nominal penuh dicatat lagi tiap bulan.' : 'Pencatatan akan dibagi rata per bulan.'; }
   scheduleBudget();
  };
- toggle?.addEventListener('change', () => { fields.hidden = !toggle.checked; fields.closest('.installment-card').hidden = !toggle.checked; $$('input,select', fields).forEach(input => input.disabled = !toggle.checked); update(); });
+ toggle?.addEventListener('change', () => { fields.hidden = !toggle.checked; $$('input,select', fields).forEach(input => input.disabled = !toggle.checked); update(); });
  $$('[data-add-amount]', form).forEach(button => button.addEventListener('click', () => { amount.value = fmtPlain((parseNum(amount.value) || 0) + Number(button.dataset.addAmount), currency()); amount.dispatchEvent(new Event('input', { bubbles: true })); }));
  form.addEventListener('input', update); form.addEventListener('change', update); update();
 })();
@@ -188,11 +186,11 @@ $$('[data-receipt-input]').forEach(input => {
  const from = $('[data-from]', form), to = $('[data-to]', form), amount = $('#nominal_keluar', form), received = $('#nominal_diterima', form);
  const update = () => requestAnimationFrame(() => {
   const out = parseNum(amount.value) || 0; const incoming = parseNum(received.value) || 0; const option = from.selectedOptions[0];
-  $('[data-live-amount]', form).textContent = `${symOf(from)} ${fmtPlain(out, curOf(from))}`;
-  $('[data-transfer-out]', form).textContent = `−${symOf(from)} ${fmtPlain(out, curOf(from))}`;
-  $('[data-transfer-in]', form).textContent = `+${symOf(to)} ${fmtPlain(incoming, curOf(to))}`;
+  $('[data-live-amount]', form).textContent = `${symOf(from)}${fmtPlain(out, curOf(from))}`;
+  $('[data-transfer-out]', form).textContent = `${symOf(from)}${fmtPlain(out, curOf(from))}`;
+  $('[data-transfer-in]', form).textContent = `${symOf(to)}${fmtPlain(incoming, curOf(to))}`;
   const balance = Number(option?.dataset.minor || 0) / (10 ** exp(curOf(from)));
-  const state = $('[data-transfer-balance]', form); state.textContent = out > balance ? 'Nominal melebihi saldo dompet' : out > 0 ? '✓ Saldo mencukupi untuk transfer' : 'Masukkan nominal transfer'; state.classList.toggle('m-out', out > balance);
+  const state = $('[data-transfer-balance]', form); state.textContent = out > balance ? 'Lebih besar dari saldo dompet asal.' : ''; state.classList.toggle('m-out', out > balance);
  });
  $('[data-transfer-max]', form)?.addEventListener('click', () => { amount.value = fmtPlain(Math.max(0, Number(from.selectedOptions[0]?.dataset.minor || 0) / (10 ** exp(curOf(from)))), curOf(from)); amount.dispatchEvent(new Event('input', { bubbles: true })); });
  form.addEventListener('input', update); form.addEventListener('change', update); update();
@@ -200,7 +198,7 @@ $$('[data-receipt-input]').forEach(input => {
 
 const reminderKey = `rukun-reminders:${document.body.dataset.family || location.host}`;
 function reminders() { try { return JSON.parse(localStorage.getItem(reminderKey) || '{}'); } catch { return {}; } }
-function remind(id) { const saved = reminders(); const tomorrow = new Date(); tomorrow.setHours(24, 0, 0, 0); saved[id] = tomorrow.getTime(); try { localStorage.setItem(reminderKey, JSON.stringify(saved)); } catch { toast('Pengingat tidak dapat disimpan di browser ini.'); return; } $$('[data-reminder-card]').filter(card => card.dataset.reminderCard === id).forEach(card => card.hidden = true); toast('Tagihan akan ditampilkan kembali besok di perangkat ini.'); }
+function remind(id) { const saved = reminders(); const tomorrow = new Date(); tomorrow.setHours(24, 0, 0, 0); saved[id] = tomorrow.getTime(); try { localStorage.setItem(reminderKey, JSON.stringify(saved)); } catch { toast('Pengingat tidak dapat disimpan di browser ini.'); return; } $$('[data-reminder-card]').filter(card => card.dataset.reminderCard === id).forEach(card => card.hidden = true); toast('Disembunyikan sampai besok di perangkat ini.'); }
 $$('[data-remind]').forEach(button => button.addEventListener('click', () => remind(button.dataset.remind)));
 $$('[data-reminder-card]').forEach(card => { if (Number(reminders()[card.dataset.reminderCard]) > Date.now()) card.hidden = true; });
 async function loadNotifications() {
@@ -208,16 +206,32 @@ async function loadNotifications() {
  try {
   const response = await fetch('/notifikasi', { headers: { Accept: 'application/json' } }); if (!response.ok) throw new Error(); const notes = await response.json(); container.replaceChildren();
   const visible = notes.filter(note => !(Number(reminders()[note.ID]) > Date.now()));
-  if (!visible.length) { const p = document.createElement('p'); p.className = 'text-muted'; p.textContent = 'Tidak ada tagihan yang perlu perhatian dalam tujuh hari ke depan.'; container.append(p); }
-  visible.forEach(note => { const card = document.createElement('div'); card.className = 'card'; const link = document.createElement('a'); link.href = note.Href; link.textContent = note.Title; const details = document.createElement('p'); details.className = 'small text-muted'; details.textContent = `${note.Description} · ${note.Amount}`; const button = document.createElement('button'); button.className = 'btn btn-secondary'; button.textContent = 'Ingatkan Besok'; button.addEventListener('click', () => { remind(note.ID); card.remove(); }); card.append(link, details, button); container.append(card); });
- } catch { container.textContent = 'Tagihan belum dapat dimuat. Periksa koneksi lalu buka kembali.'; }
+  if (!visible.length) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = 'Tidak ada tagihan dalam tujuh hari ke depan.'; container.append(p); }
+  visible.forEach(note => { const el = (tag, className, text) => { const node = document.createElement(tag); node.className = className; if (text) node.textContent = text; return node; };
+   const card = el('div', 'item'), head = el('div', 'item-head'), foot = el('div', 'item-line');
+   const link = el('a', 'row-main row-title', note.Title); link.href = note.Href;
+   const button = el('button', 'linkish', 'Ingatkan besok'); button.type = 'button'; button.addEventListener('click', () => { remind(note.ID); card.remove(); });
+   head.append(link, el('strong', 'row-amt', note.Amount)); foot.append(el('span', '', note.Description), button); card.append(head, foot); container.append(card); });
+ } catch { container.textContent = 'Tagihan tidak bisa dimuat. Periksa koneksi, lalu buka lagi.'; }
 }
-$$('[data-share]').forEach(button => button.addEventListener('click', async () => { const data = { title: 'Catatan keuangan keluarga', text: `${$('.detail-head h3')?.textContent || ''} · ${$('.detail-head .big-figure')?.textContent || ''}`, url: location.href }; try { if (navigator.share) await navigator.share(data); else { await navigator.clipboard.writeText(`${data.text}\n${data.url}`); toast('Tautan transaksi tersalin.'); } } catch (error) { if (error.name !== 'AbortError') toast('Tautan belum dapat dibagikan.'); } }));
+$$('[data-share]').forEach(button => button.addEventListener('click', async () => { const data = { title: 'Transaksi di Rukun', text: `${$('[data-share-title]')?.textContent || ''}, ${$('[data-share-amount]')?.textContent || ''}`, url: location.href }; try { if (navigator.share) await navigator.share(data); else { await navigator.clipboard.writeText(`${data.text}\n${data.url}`); toast('Tautan transaksi tersalin.'); } } catch (error) { if (error.name !== 'AbortError') toast('Tautan belum dapat dibagikan.'); } }));
 $('[data-voice-search]')?.addEventListener('click', () => { const Speech = window.SpeechRecognition || window.webkitSpeechRecognition; if (!Speech) { toast('Browser ini belum mendukung pencarian suara.'); $('#cari')?.focus(); return; } const speech = new Speech(); speech.lang = 'id-ID'; speech.onresult = event => { $('#cari').value = event.results[0][0].transcript; $('#cari').form.requestSubmit(); }; speech.onerror = () => toast('Suara belum dapat dibaca. Coba ketik pencarian.'); speech.start(); });
 let installPrompt;
 window.addEventListener('beforeinstallprompt', event => { event.preventDefault(); installPrompt = event; $$('[data-install-pwa]').forEach(button => button.hidden = false); });
 $$('[data-install-pwa]').forEach(button => button.addEventListener('click', async () => { if (!installPrompt) return; await installPrompt.prompt(); installPrompt = null; button.hidden = true; }));
-function connectionStatus() { const online = navigator.onLine; document.body.classList.toggle('offline', !online); $$('[data-connection-label]').forEach(label => { label.textContent = online ? (label.dataset.onlineLabel || (label.closest('.footer-summary') ? 'Siap dicatat' : 'Online')) : 'Offline'; }); const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone; const status = $('[data-pwa-status]'); if (status) status.textContent = `${installed ? 'Terpasang di layar utama' : 'Dibuka melalui browser'} · ${online ? 'Online' : 'Offline'}`; }
+// Chrome di macOS kadang melaporkan offline padahal tersambung, jadi server
+// ditanya dulu sebelum pemberitahuannya muncul.
+async function connectionStatus() {
+ let online = navigator.onLine;
+ if (!online) { try { online = (await fetch('/healthz', { cache: 'no-store' })).ok; } catch { online = false; } }
+ document.body.classList.toggle('offline', !online);
+ // Diberi peran status hanya saat tampil; kalau tidak, ia jadi status pertama di
+ // setiap halaman walau koneksinya baik-baik saja.
+ const note = $('.offline-note');
+ if (note) { if (online) note.removeAttribute('role'); else note.setAttribute('role', 'status'); }
+ const status = $('[data-pwa-status]');
+ if (status) status.textContent = matchMedia('(display-mode: standalone)').matches || navigator.standalone ? 'Sudah terpasang' : 'Dibuka lewat browser';
+}
 window.addEventListener('online', connectionStatus); window.addEventListener('offline', connectionStatus); window.addEventListener('appinstalled', connectionStatus); connectionStatus();
 // Poll a database revision; never replace a form while someone is entering data.
 if (document.body.dataset.family && document.body.dataset.revision && !document.body.classList.contains('in-sheet')) {
@@ -228,14 +242,11 @@ if (document.body.dataset.family && document.body.dataset.revision && !document.
    const response = await fetch('/sinkronisasi', { cache: 'no-store', headers: { Accept: 'application/json' } }); if (!response.ok) return;
    const state = await response.json();
    if (state.revision !== revision) { const editing = !!document.querySelector('form.ledger-form,form[data-dirty],dialog[open]') || document.activeElement?.matches('input,textarea,select'); if (editing) { $('.update-banner').hidden = false; } else { location.reload(); } }
-   else $$('[data-connection-label]').forEach(label => { if (!label.closest('.footer-summary')) label.textContent = 'Sinkron'; });
   } catch { /* The rendered snapshot stays visible until the connection recovers. */ }
  }
  document.addEventListener('input', event => { const form = event.target.closest('form'); if (form?.method === 'post') form.dataset.dirty = 'true'; });
  setInterval(syncFamily, 30000); window.addEventListener('online', syncFamily); document.addEventListener('visibilitychange', syncFamily); syncFamily();
 }
-
-$('[data-dismiss-debt-note]')?.addEventListener('click', event => { event.currentTarget.closest('[data-debt-note]').hidden = true; });
 
 // Register after receipt preparation so a deferred upload never locks the form.
 $$('form[method="post"]').forEach(form => {

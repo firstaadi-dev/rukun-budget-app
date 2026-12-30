@@ -32,7 +32,7 @@ func (a *App) renderSubscriptions(w http.ResponseWriter, r *http.Request, messag
 	if message != "" {
 		w.WriteHeader(http.StatusUnprocessableEntity)
 	}
-	a.render(w, r, "subscription.html", map[string]any{"Title": "Langganan & Tagihan Rutin", "Nav": "subscription", "Items": items, "Today": a.today(), "Error": message})
+	a.render(w, r, "subscription.html", map[string]any{"Title": "Langganan", "Nav": "subscription", "Items": items, "Today": a.today(), "Error": message})
 }
 
 func (a *App) subscriptionForm(w http.ResponseWriter, r *http.Request) {

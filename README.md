@@ -706,7 +706,7 @@ anggota.go     halaman akun: ganti sandi, dan pencabutan akses anggota
 keluarga.go    buat/gabung keluarga dari akun mandiri
 laporan.go     laporan bulanan dan ekspor transaksi CSV
 templates/     layout + satu berkas per halaman
-static/        CSS design system Classical, app.css, app.js, ikon, manifest
+static/        app.css (satu-satunya stylesheet), skrip per area, font Archivo, ikon, manifest
 ```
 
 ## Yang sengaja belum ada

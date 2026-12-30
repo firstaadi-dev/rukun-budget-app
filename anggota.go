@@ -49,7 +49,7 @@ func (a *App) renderSettings(w http.ResponseWriter, r *http.Request, errMsg stri
 		w.WriteHeader(status)
 	}
 	a.render(w, r, "pengaturan.html", map[string]any{
-		"Title": "Akun", "Nav": "akun",
+		"Title": "Akun dan pengaturan", "Nav": "akun",
 		"PeriodDays":     periodDays(),
 		"Members":        members,
 		"InviteCode":     f.SignupCode,

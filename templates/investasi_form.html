@@ -1,11 +1,11 @@
 {{define "content"}}
-<div class="stack ledger-form">
+<div class="stack">
   {{/* Jenis dipilih lewat tautan, bukan radio: tiap jenis punya kolom yang
        berbeda, dan menampilkan ketiganya sekaligus akan meminta pecahan gram
        kepada orang yang sedang mencatat saham. Sama seperti form transaksi,
        yang juga berganti bentuk lewat ?jenis=. */}}
   {{if not .ID}}
-    <nav class="seg">
+    <nav class="seg" aria-label="Jenis investasi">
       {{range $.Kinds}}
         <a class="seg-opt{{if eq $.Form.jenis .Value}} on{{end}}"
            href="/investasi/baru?jenis={{.Value}}">{{.Label}}</a>
@@ -15,8 +15,6 @@
 
   <form method="post" action="{{.Action}}" class="stack ledger-form">
     <input type="hidden" name="jenis" value="{{.Form.jenis}}">
-
-    {{if .Error}}<p class="banner m-out">{{.Error}}</p>{{end}}
 
     {{/* Nama hanya diketik untuk emas, yang memang tidak punya kode. Saham dan
          reksadana mengambil namanya dari kode bursa atau daftar NAB, di server
@@ -35,8 +33,7 @@
         <label for="varian">Pecahan</label>
         <input class="input" id="varian" name="varian" value="{{.Form.varian}}" placeholder="10 gram">
         <p class="hint">Keping 1 gram dan 10 gram dicatat sebagai dua posisi terpisah:
-          preminya berbeda, dan harga jualnya kembali juga berbeda. Kosongkan kalau
-          tidak ingin dipisah.</p>
+          premi dan harga jual kembalinya berbeda. Kosongkan kalau tidak ingin dipisah.</p>
       </div>
     {{else}}
       <input type="hidden" name="varian" value="{{.Form.varian}}">
@@ -55,8 +52,8 @@
                data-cari="stock">
         <datalist id="cari-simbol"></datalist>
         <p class="hint">Ketik kode atau namanya, lalu pilih dari daftar yang muncul.
-          Nama posisinya diambil sendiri dari kode ini, begitu juga harganya —
-          penutupan terakhir di bursa.</p>
+          Nama posisinya diambil sendiri dari kode ini, begitu juga harga
+          penutupan terakhirnya di bursa.</p>
       </div>
     {{else if eq .Form.jenis "gold"}}
       <div class="field">
@@ -80,13 +77,12 @@
                data-cari="fund">
         <datalist id="cari-simbol"></datalist>
         <p class="hint">Pilih dari daftar yang muncul saat mengetik. Nama itu sekaligus
-          nama posisinya, dan NAB-nya dicocokkan dari nama yang sama — karena itu harus
-          persis.</p>
+          nama posisinya, dan NAB-nya dicocokkan dari nama yang sama, jadi harus persis.</p>
       </div>
     {{end}}
 
     <div class="field">
-      <label for="mata_uang">Mata Uang</label>
+      <label for="mata_uang">Mata uang</label>
       <select class="input" id="mata_uang" name="mata_uang">
         {{range $.Currencies}}
           <option value="{{.Code}}" {{if eq $.Form.mata_uang .Code}}selected{{end}}>{{.Code}} — {{.Name}}</option>
@@ -98,18 +94,18 @@
 
     {{if ne .Form.jenis "gold"}}
       <div class="field">
-        <label for="dompet">Dompet Broker</label>
+        <label for="dompet">Dompet broker</label>
         <select class="input" id="dompet" name="dompet">
-          <option value="0">— belum ada —</option>
+          <option value="0">Belum ada</option>
           {{range $.Brokers}}
             <option value="{{.ID}}" {{if eq $.Form.dompet (printf "%d" .ID)}}selected{{end}}>
-              {{.Name}} · {{.Currency}}
+              {{.Name}} ({{.Currency}})
             </option>
           {{end}}
         </select>
         <p class="hint">Dompet tempat saldo topup mengendap sebelum dibelanjakan.
-          Belum ada? Buat dompet berjenis Broker di halaman Dompet, lalu topup dari
-          rekeningmu lewat transfer — kurs dan biayanya tercatat di sana.</p>
+          Belum ada? Buat dompet berjenis Broker di halaman Dompet, lalu isi lewat transfer
+          supaya kurs dan biayanya ikut tercatat.</p>
       </div>
     {{else}}
       <input type="hidden" name="dompet" value="0">
@@ -121,7 +117,7 @@
              placeholder="Opsional">
     </div>
 
-    <button type="submit" class="btn btn-primary btn-block">Simpan Posisi</button>
+    <button type="submit" class="btn btn-primary btn-block">Simpan posisi</button>
   </form>
 </div>
 {{end}}
