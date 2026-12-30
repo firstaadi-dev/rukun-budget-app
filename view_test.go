@@ -103,7 +103,7 @@ func TestViewTxHutang(t *testing.T) {
 	if pinjam.Amount != "+Rp5.000.000" || pinjam.Tone != "in" {
 		t.Errorf("terima pinjaman = %s (%s), mau +Rp5.000.000 (in)", pinjam.Amount, pinjam.Tone)
 	}
-	if pinjam.ShortDesc != "Hutang ke Pak Budi" {
+	if pinjam.ShortDesc != "Hutang · Pak Budi" {
 		t.Errorf("judul = %q", pinjam.ShortDesc)
 	}
 

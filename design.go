@@ -59,9 +59,6 @@ func designIcon(name string) template.HTML {
 		"transfer":    `<path d="M3 8h17m-4-4 4 4-4 4M21 16H4m4-4-4 4 4 4"/>`,
 		"leaf":        `<path d="M5 20C2 7 13 3 21 3c0 10-3 18-13 17m-4 1L16 8"/>`,
 		"plant":       `<path d="M7 13h10l-2 8H9l-2-8m5 0V7c-5 1-6-4-6-4 6 0 6 4 6 4m0 4c1-6 6-6 6-6s0 6-6 6"/>`,
-		"close":       `<path d="M6 6l12 12M18 6L6 18"/>`,
-		"prev":        `<path d="m15 5-7 7 7 7"/>`,
-		"next":        `<path d="m9 5 7 7-7 7"/>`,
 		"history":     `<path d="M3 3v6h6M3 9a9 9 0 1 1 0 8M12 6v6l4 2"/>`,
 		"settings":    `<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="18" r="2"/>`,
 		"cloud":       `<path d="M6 18a5 5 0 0 1 0-10 7 7 0 0 1 13-1 5 5 0 0 1 0 11H6"/>`,
@@ -72,7 +69,7 @@ func designIcon(name string) template.HTML {
 	if !ok {
 		p = paths["receipt"]
 	}
-	return template.HTML(`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">` + p + `</svg>`)
+	return template.HTML(`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">` + p + `</svg>`)
 }
 func categoryIcon(s string) string {
 	s = strings.ToLower(s)
@@ -104,13 +101,6 @@ func percentLabel(n, limit int64) string {
 	return fmt.Sprintf("%.1f", float64(n)*100/float64(limit))
 }
 
-// persen menulis persentase dengan koma desimal dan tanpa ",0" di ekor:
-// "81.0" jadi "81%", "38.2" jadi "38,2%". percentLabel sendiri tetap bertitik
-// karena hasilnya juga dipakai sebagai angka di CSS dan atribut value.
-func persen(v any) string {
-	return strings.Replace(strings.TrimSuffix(fmt.Sprint(v), ".0"), ".", ",", 1) + "%"
-}
-
 func periodDays() []int {
 	out := make([]int, 28)
 	for i := range out {
@@ -133,37 +123,6 @@ func compactPeriod(p Periode) string {
 		startYear = p.From.Format(" 2006")
 	}
 	return fmt.Sprintf("%d %s%s – %d %s %d", p.From.Day(), bulanSingkat[int(p.From.Month())], startYear, end.Day(), bulanSingkat[int(end.Month())], end.Year())
-}
-
-// periodTitle: nama periode seperti yang dibaca user. Bulan kalender cukup
-// disebut bulannya; siklus yang mulai di tanggal lain ditulis rentangnya,
-// karena "Desember" saja menyembunyikan bahwa ia berakhir 24 Januari.
-func periodTitle(p Periode) string {
-	if p.Bulan && p.From.Day() != 1 {
-		return compactPeriod(p)
-	}
-	return p.Label
-}
-
-// periodOptions: pilihan periode di sekitar p, terbaru di atas. Periode berjalan
-// selalu ikut supaya dari bulan lama pun ada jalan pulang.
-func periodOptions(p Periode, today time.Time, startDay int) []Periode {
-	const newer, older = 3, 12
-	current := bacaPeriodeKustom("", "", "", today, startDay)
-	if !p.Bulan {
-		p = current
-	}
-	var out []Periode
-	if current.From.After(p.From.AddDate(0, newer, 0)) {
-		out = append(out, current)
-	}
-	for i := newer; i >= -older; i-- {
-		out = append(out, bacaPeriodeKustom(p.From.AddDate(0, i, 0).Format(formatPeriode), "", "", today, startDay))
-	}
-	if current.From.Before(p.From.AddDate(0, -older, 0)) {
-		out = append(out, current)
-	}
-	return out
 }
 
 var bulanSingkat = [...]string{"", "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"}

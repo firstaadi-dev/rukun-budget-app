@@ -50,7 +50,7 @@ func (a *App) renderDebtList(w http.ResponseWriter, r *http.Request, errMsg stri
 		return
 	}
 	a.render(w, r, "hutang.html", map[string]any{
-		"Title": "Hutang dan piutang", "Nav": "hutang", "Error": errMsg,
+		"Title": "Hutang & Piutang", "Nav": "hutang", "Error": errMsg,
 		"Summary": summarizeDebts(parties, rates, a.base),
 	})
 }
@@ -107,7 +107,7 @@ func (a *App) renderDebtForm(w http.ResponseWriter, r *http.Request, f map[strin
 		w.WriteHeader(http.StatusUnprocessableEntity)
 	}
 	a.render(w, r, "hutang_form.html", map[string]any{
-		"Title": "Catat " + map[string]string{"debt_in": "hutang", "loan_out": "piutang"}[f["jenis"]],
+		"Title": "Catat " + map[string]string{"debt_in": "Hutang", "loan_out": "Piutang"}[f["jenis"]],
 		"Nav":   "hutang", "Back": "/hutang",
 		"Form": f, "Error": errMsg, "Kinds": debtKinds,
 		"Wallets": viewWallets(wallets), "Parties": parties, "Currencies": Currencies,
@@ -256,9 +256,9 @@ func (a *App) renderPayForm(w http.ResponseWriter, r *http.Request, p Party, f m
 		a.fail(w, r, err)
 		return
 	}
-	judul := "Bayar hutang ke " + p.Name
+	judul := "Bayar Hutang ke " + p.Name
 	if f["arah"] == "piutang" {
-		judul = "Terima piutang dari " + p.Name
+		judul = "Terima Piutang dari " + p.Name
 	}
 	if errMsg != "" {
 		w.WriteHeader(http.StatusUnprocessableEntity)
@@ -359,7 +359,7 @@ func paymentTxs(p Party, t Tx, arah string) ([]Tx, error) {
 			OccurredTime: t.OccurredTime, RecorderID: t.RecorderID,
 		}
 		if t.Note != "" {
-			profit.Note += ". " + t.Note
+			profit.Note += " · " + t.Note
 		}
 		t.AmountMinor = sisa
 		return []Tx{t, profit}, nil
@@ -402,7 +402,7 @@ func (a *App) partyDelete(w http.ResponseWriter, r *http.Request) {
 		rates, _ := a.rates(r.Context(), family(r))
 		w.WriteHeader(http.StatusConflict)
 		a.render(w, r, "hutang.html", map[string]any{
-			"Title": "Hutang dan piutang", "Nav": "hutang",
+			"Title": "Hutang & Piutang", "Nav": "hutang",
 			"Summary": summarizeDebts(parties, rates, a.base), "Error": err.Error(),
 		})
 		return

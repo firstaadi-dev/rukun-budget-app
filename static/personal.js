@@ -10,7 +10,7 @@
     if (toggle) {
       toggle.setAttribute('aria-pressed', String(hidden));
       toggle.setAttribute('aria-label', hidden ? 'Tampilkan nominal di Beranda' : 'Sembunyikan nominal di Beranda');
-      toggle.textContent = hidden ? 'Tampilkan' : 'Sembunyikan';
+      toggle.textContent = hidden ? 'Tampilkan nominal' : 'Sembunyikan nominal';
     }
   };
 

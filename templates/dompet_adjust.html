@@ -1,6 +1,6 @@
 {{define "content"}}
 <form method="post" action="/dompet/{{.Wallet.ID}}/sesuaikan" class="stack ledger-form">
-  <p>Saldo tercatat sekarang <strong class="amt">{{.Wallet.Balance}}</strong></p>
+  <p>Saldo tercatat saat ini: <strong>{{.Wallet.Balance}}</strong></p>
   <div class="field">
     <label for="saldo">Saldo sebenarnya</label>
     <div class="input-affix">
@@ -9,8 +9,8 @@
              pattern="-?[0-9.,]*" title="Hanya angka, titik, dan koma"
              value="{{.Form.saldo}}" autofocus>
     </div>
-    <p class="hint">Selisihnya dicatat sebagai transaksi penyesuaian.</p>
+    <p class="hint">Selisihnya akan dicatat otomatis sebagai transaksi penyesuaian.</p>
   </div>
-  <button type="submit" class="btn btn-primary btn-block">Sesuaikan saldo</button>
+  <button type="submit" class="btn btn-primary btn-block">Sesuaikan Saldo</button>
 </form>
 {{end}}

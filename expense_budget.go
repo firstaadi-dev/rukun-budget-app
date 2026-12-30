@@ -15,18 +15,18 @@ type expenseBudgetEvaluation struct {
 
 func evaluateExpenseBudget(category string, limit, projected int64, base string) expenseBudgetEvaluation {
 	if limit <= 0 {
-		return expenseBudgetEvaluation{"NO_BUDGET", "Kategori ini belum punya batas anggaran."}
+		return expenseBudgetEvaluation{"NO_BUDGET", "Kategori belum dialokasikan."}
 	}
 	if projected >= limit {
-		return expenseBudgetEvaluation{"OVERBUDGET", "Melewati batas " + category + " sebesar " + Format(max(0, projected-limit), base)}
+		return expenseBudgetEvaluation{"OVERBUDGET", "Melebihi anggaran " + category + " sebesar " + Format(max(0, projected-limit), base)}
 	}
 	// Compare without truncating percentages or overflowing minor units.
 	used := new(big.Int).Mul(big.NewInt(projected), big.NewInt(100))
 	warning := new(big.Int).Mul(big.NewInt(limit), big.NewInt(80))
 	if used.Cmp(warning) >= 0 {
-		return expenseBudgetEvaluation{"WARNING", "Mendekati batas. Sisa setelah ini " + Format(limit-projected, base)}
+		return expenseBudgetEvaluation{"WARNING", "Mendekati limit • Sisa: " + Format(limit-projected, base)}
 	}
-	return expenseBudgetEvaluation{"SAFE", "Masih dalam batas. Sisa setelah ini " + Format(limit-projected, base)}
+	return expenseBudgetEvaluation{"SAFE", "Sesuai pos anggaran • Sisa kuota: " + Format(limit-projected, base)}
 }
 
 func (a *App) expenseBudgetStatus(w http.ResponseWriter, r *http.Request) {

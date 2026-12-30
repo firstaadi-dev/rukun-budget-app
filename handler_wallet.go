@@ -28,7 +28,7 @@ var walletProviders = map[string][]string{
 
 var walletTypes = []struct{ Value, Label string }{
 	{"cash", "Tunai"}, {"bank", "Bank"}, {"credit", "Kredit"},
-	{"ewallet", "E-wallet"}, {"paylater", "PayLater"}, {"broker", "Broker"},
+	{"ewallet", "E-Wallet"}, {"paylater", "PayLater"}, {"broker", "Broker"},
 }
 
 // kreditType: jenis dompet yang punya limit dan siklus tagihan.
@@ -57,6 +57,16 @@ func (a *App) renderWalletList(w http.ResponseWriter, r *http.Request, errMsg st
 		"Title": "Dompet", "Nav": "dompet",
 		"Wallets":         withCards(viewWallets(wallets), cards),
 		"ArchivedWallets": viewWallets(archived), "Error": errMsg,
+	}
+	for _, card := range cards {
+		if card.Telat() {
+			data["CreditDueAlert"] = "Terlambat " + strconv.Itoa(-card.HariLagi) + " hari"
+			break
+		}
+		if card.Segera() {
+			data["CreditDueAlert"] = "H-" + strconv.Itoa(card.HariLagi) + " Jatuh Tempo"
+			break
+		}
 	}
 	if errMsg != "" {
 		w.WriteHeader(http.StatusConflict)
@@ -127,7 +137,7 @@ func (a *App) walletForm(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) renderWalletForm(w http.ResponseWriter, r *http.Request, id int64, f map[string]string, errMsg string) {
 	action := "/dompet/baru"
-	title := "Dompet baru"
+	title := "Dompet Baru"
 	back := "/dompet"
 	if id == 0 {
 		if dest := localReturnURL(r, r.URL.Query().Get("kembali")); dest != "" {
@@ -137,7 +147,7 @@ func (a *App) renderWalletForm(w http.ResponseWriter, r *http.Request, id int64,
 	}
 	if id != 0 {
 		action = "/dompet/" + strconv.FormatInt(id, 10) + "/ubah"
-		title = "Ubah dompet"
+		title = "Ubah Dompet"
 	}
 	if errMsg != "" {
 		w.WriteHeader(http.StatusUnprocessableEntity)
@@ -321,7 +331,7 @@ func (a *App) walletAdjustForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.render(w, r, "dompet_adjust.html", map[string]any{
-		"Title": "Sesuaikan saldo", "Nav": "dompet", "Back": "/dompet",
+		"Title": "Sesuaikan Saldo", "Nav": "dompet", "Back": "/dompet",
 		"Wallet": viewWallet(wallet), "Form": map[string]string{
 			"saldo": FormatPlain(wallet.BalanceMinor, wallet.Currency),
 		},
@@ -363,7 +373,7 @@ func (a *App) walletAdjust(w http.ResponseWriter, r *http.Request) {
 func (a *App) renderWalletAdjustError(w http.ResponseWriter, r *http.Request, wallet Wallet, f map[string]string, msg string) {
 	w.WriteHeader(http.StatusUnprocessableEntity)
 	a.render(w, r, "dompet_adjust.html", map[string]any{
-		"Title": "Sesuaikan saldo", "Nav": "dompet", "Back": "/dompet",
+		"Title": "Sesuaikan Saldo", "Nav": "dompet", "Back": "/dompet",
 		"Wallet": viewWallet(wallet), "Form": f, "Error": msg,
 	})
 }

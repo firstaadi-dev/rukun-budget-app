@@ -86,12 +86,12 @@ const symOf = (sel) => sel.selectedOptions[0]?.dataset.symbol || '';
     const toggle = $('[data-installment-toggle]', form);
     if (toggle && draft.fields.mode) {
       toggle.checked = true;
-      const fields = $('.installment-fields', form); fields.hidden = false;
+      const fields = $('.installment-fields', form); fields.hidden = false; fields.closest('.installment-card').hidden = false;
       $$('input,select', fields).forEach(control => control.disabled = false);
     }
     const notice = $('[data-draft-notice]', form);
     notice.hidden = false;
-    if (draft.receipt) $('span', notice).textContent = 'Isian dipulihkan. Pilih lagi berkas struknya.';
+    if (draft.receipt) $('span', notice).textContent = 'Isian dipulihkan. Pilih kembali lampiran struk.';
   }
   const save = () => {
     const fields = Object.fromEntries([...new FormData(form)].filter(([, value]) => typeof value === 'string'));
@@ -109,8 +109,7 @@ function setTheme(theme, save = false) {
   document.documentElement.dataset.theme = value;
   themeChoices.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.themeChoice === value)));
   const meta = $('meta[name="theme-color"]');
-  // Beranda memakai warna merek di bilah status, halaman lain warna latarnya.
-  if (meta) meta.content = getComputedStyle(document.body).getPropertyValue('--status-bar').trim() || '#ffffff';
+  if (meta) meta.content = '#f9f9f6';
   if (save) {
     try { localStorage.setItem('rukun-theme', value); } catch { /* Tema tetap berlaku sampai halaman dibuka ulang. */ }
   }
@@ -429,7 +428,7 @@ $$('input[inputmode="decimal"]').forEach((el) => {
       return;
     }
 
-    crossEl.textContent = `Uang berganti dari ${a} ke ${b} memakai kurs di bawah.`;
+    crossEl.textContent = `Transfer lintas mata uang: ${a} \u2192 ${b}`;
     [priceCur, perCur] = quoteDir(a, b);
     defFactor = defaultFactor(a, b);
 
@@ -444,10 +443,10 @@ $$('input[inputmode="decimal"]').forEach((el) => {
       const asal = info && info.src === 'pasar'
         ? `kurs pasar${form.dataset.rateUpdated ? ' ' + form.dataset.rateUpdated : ''}`
         : 'kurs transfer terakhir';
-      hintEl.textContent = `${asal} ${price}`;
+      hintEl.textContent = `\u00b7 ${asal}: ${price}`;
       if (!rateEl.value) setRateFromFactor(defFactor);
     } else {
-      hintEl.textContent = 'belum ada kurs acuan, isi sendiri';
+      hintEl.textContent = '\u00b7 belum ada kurs acuan, isi manual';
     }
     markCustom();
     if (customToggle) {
@@ -522,7 +521,7 @@ $$('[data-period-picker]').forEach(form => {
  let mode=original.mode, activePreset='', editingEnd=false;
  let cursor = parse(from.value) || today;
  cursor = new Date(cursor.getFullYear(),cursor.getMonth(),1);
- const dateLabel = date => date ? date.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'}) : '';
+ const dateLabel = date => date ? date.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'}) : 'Pilih tanggal';
  const presets = $$('[data-period-preset]',form);
  function render() {
   from.disabled=to.disabled=false;
@@ -530,8 +529,15 @@ $$('[data-period-picker]').forEach(form => {
   from.required=to.required=mode==='custom';
   const start=parse(from.value),end=parse(to.value);
   const count=start&&end?daysBetween(start,end):0;
-  $('[data-period-apply-days]',form).textContent=count>0?`${count} hari`:'';
-  $('[data-period-instruction]',form).textContent=start&&!end?'Sekarang pilih tanggal akhirnya.':'Pilih tanggal mulai, lalu tanggal akhir.';
+  $('[data-period-from-label]',form).textContent=dateLabel(start);
+  $('[data-period-to-label]',form).textContent=dateLabel(end);
+  $('[data-period-days]',form).textContent=count>0?`${count} Hari`:'— Hari';
+  $('[data-period-apply-days]',form).textContent=count>0?`(${count} Hari)`:'';
+  $('[data-period-start-badge]',form).textContent=mode==='cycle'?'Mulai Siklus':'Tanggal Mulai';
+  $('[data-period-end-badge]',form).textContent=mode==='cycle'?'Akhir Siklus':'Tanggal Selesai';
+  $('[data-period-note]',form).textContent=mode==='cycle'?`Siklus keluarga (tgl ${form.dataset.startDay || 1})`:mode==='all'?'Seluruh catatan keluarga':'Rentang pilihan keluarga';
+  $('[data-period-match]',form).textContent=mode==='cycle'?'Tepat 1 Bulan Finansial':mode==='all'?'Seluruh Waktu':'Rentang Kustom';
+  $('[data-period-instruction]',form).textContent=start&&!end?'Pilih tanggal selesai untuk melengkapi rentang.':'Pilih tanggal mulai, lalu tanggal selesai.';
   presets.forEach(button => {const selected=button.dataset.periodPreset===activePreset;button.classList.toggle('active',selected);button.setAttribute('aria-pressed',String(selected));});
   const first=new Date(cursor.getFullYear(),cursor.getMonth(),1);
   const offset=(first.getDay()+6)%7;
@@ -577,6 +583,7 @@ $$('[data-period-picker]').forEach(form => {
  presets.forEach(button=>button.addEventListener('click',()=>{
   const preset=button.dataset.periodPreset;
   if(preset==='cycle'||preset==='previous'){from.value=button.dataset.from;to.value=button.dataset.to;period.value=button.dataset.period;mode='cycle';activePreset=preset;const start=parse(from.value)||today;cursor=new Date(start.getFullYear(),start.getMonth(),1);editingEnd=false;render();return;}
+  if(preset==='custom'){mode='custom';activePreset=preset;render();return;}
   const start=new Date(today.getFullYear(),today.getMonth(),today.getDate()),end=new Date(start);
   if(preset==='last7')start.setDate(start.getDate()-6);
   if(preset==='last30')start.setDate(start.getDate()-29);

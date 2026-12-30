@@ -1,17 +1,17 @@
 {{define "content"}}
 <div class="stack-lg">
-  <nav class="list" aria-label="Keuangan">
-    <a class="row" href="/anggaran"><span class="row-ic">{{di "pie"}}</span><span class="row-main"><span class="row-title">Anggaran</span><span class="row-sub">Batas pengeluaran per kategori</span></span></a>
-    <a class="row" href="/laporan"><span class="row-ic">{{template "icon-chart"}}</span><span class="row-main"><span class="row-title">Laporan</span><span class="row-sub">Arus kas dan pengeluaran per kategori</span></span></a>
-    <a class="row" href="/subscription"><span class="row-ic">{{di "calendar"}}</span><span class="row-main"><span class="row-title">Langganan</span><span class="row-sub">Tagihan rutin dan jatuh temponya</span></span></a>
-    <a class="row" href="/hutang"><span class="row-ic">{{di "handshake"}}</span><span class="row-main"><span class="row-title">Hutang dan piutang</span><span class="row-sub">Pinjaman dan pelunasannya</span></span></a>
-    <a class="row" href="/investasi"><span class="row-ic">{{template "icon-invest"}}</span><span class="row-main"><span class="row-title">Investasi</span><span class="row-sub">Emas, saham, ETF, dan reksadana</span></span></a>
-    <a class="row" href="/tujuan"><span class="row-ic">{{di "check"}}</span><span class="row-main"><span class="row-title">Target tabungan</span><span class="row-sub">Saldo yang disisihkan untuk satu tujuan</span></span></a>
-  </nav>
-  <nav class="list" aria-label="Pengaturan">
-    <a class="row" href="/kategori"><span class="row-ic">{{template "icon-tag"}}</span><span class="row-main"><span class="row-title">Kategori</span></span></a>
-    <a class="row" href="/ruang"><span class="row-ic">{{template "icon-home"}}</span><span class="row-main"><span class="row-title">Ruang keuangan</span><span class="row-sub">Sekarang di {{if .User.SpaceName}}{{.User.SpaceName}}{{else}}{{.Family}}{{end}}</span></span></a>
-    <a class="row" href="/pengaturan"><span class="row-ic">{{template "icon-user"}}</span><span class="row-main"><span class="row-title">{{if .User.IsPersonal}}Akun dan pengaturan{{else}}Akun dan anggota{{end}}</span><span class="row-sub">{{.User.Name}}</span></span></a>
-  </nav>
+  <div class="page-head"><div><h4>Lainnya</h4><p class="small text-muted">Akses anggaran, dompet, dan pengaturan ruang.</p></div></div>
+  <a class="card more-account" href="/ruang"><span class="row-ic t-neutral">{{template "icon-home"}}</span><span class="row-main"><strong>{{if .User.IsPersonal}}{{if .User.SpaceName}}{{.User.SpaceName}}{{else}}Ruang pribadi{{end}}{{else}}{{if .User.SpaceName}}{{.User.SpaceName}}{{else}}{{.Family}}{{end}}{{end}}</strong><span class="small text-muted">Ruang {{if .User.IsPersonal}}pribadi{{else}}bersama{{end}} · Kelola atau ganti ruang</span></span>{{template "icon-chev"}}</a>
+  <div class="more-grid">
+    <a class="card more-item" href="/anggaran"><span class="row-ic t-warning">{{di "pie"}}</span><strong>Anggaran</strong><span class="small text-muted">Atur batas pengeluaran per periode</span></a>
+    <a class="card more-item" href="/tujuan"><span class="row-ic t-in">{{template "icon-invest"}}</span><strong>Target tabungan</strong><span class="small text-muted">Pantau dana yang dialokasikan ke tujuan</span></a>
+    <a class="card more-item" href="/dompet"><span class="row-ic t-neutral">{{template "icon-wallet"}}</span><strong>Dompet &amp; Rekening</strong><span class="small text-muted">Saldo, kartu kredit, dan e-wallet</span></a>
+    <a class="card more-item" href="/laporan"><span class="row-ic t-in">{{template "icon-chart"}}</span><strong>Laporan keuangan</strong><span class="small text-muted">Arus kas dan ringkasan kategori</span></a>
+    <a class="card more-item" href="/subscription"><span class="row-ic t-warning">{{template "icon-list"}}</span><strong>Langganan</strong><span class="small text-muted">Kelola tagihan rutin</span></a>
+    <a class="card more-item" href="/hutang"><span class="row-ic t-out">{{template "icon-hutang"}}</span><strong>Hutang &amp; Piutang</strong><span class="small text-muted">Catat pinjaman dan pelunasan</span></a>
+    <a class="card more-item" href="/investasi"><span class="row-ic t-neutral">{{template "icon-invest"}}</span><strong>Investasi{{if not .User.IsPersonal}} bersama{{end}}</strong><span class="small text-muted">Emas, saham, ETF, dan reksadana</span></a>
+    <a class="card more-item" href="/kategori"><span class="row-ic t-warning">{{template "icon-tag"}}</span><strong>Kategori</strong><span class="small text-muted">Atur kategori pemasukan dan pengeluaran</span></a>
+  </div>
+  <a class="card more-account" href="/pengaturan"><span class="row-ic t-in">{{template "icon-user"}}</span><span class="row-main"><strong>{{if .User.IsPersonal}}Akun &amp; Pengaturan{{else}}Akun &amp; Anggota{{end}}</strong><span class="small text-muted">{{.User.Name}} · Profil, keamanan, dan preferensi</span></span>{{template "icon-chev"}}</a>
 </div>
 {{end}}

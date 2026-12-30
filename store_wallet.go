@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
-
 	sqlcdb "github.com/firsta/rukun/internal/db"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -58,19 +56,19 @@ func (w Wallet) TerpakaiMinor() int64 { return max(0, w.CicilanMendatangMinor-w.
 func (w Wallet) SisaLimitMinor() int64 { return max(0, w.LimitMinor-w.TerpakaiMinor()) }
 
 var walletTypeLabel = map[string]string{
-	"cash": "Tunai", "bank": "Bank", "credit": "Kartu kredit",
-	"ewallet": "E-wallet", "paylater": "PayLater", "broker": "Broker",
+	"cash": "Tunai", "bank": "Bank", "credit": "Kartu Kredit",
+	"ewallet": "E-Wallet", "paylater": "PayLater", "broker": "Broker",
 }
 
 func (w Wallet) TypeLabel() string { return walletTypeLabel[w.Type] }
 
-// Subtitle: "BCA, bank" untuk bank/kartu kredit, "GoPay" untuk e-wallet.
+// Subtitle: "BCA · Bank" untuk bank/kartu kredit, "GoPay" untuk e-wallet.
 func (w Wallet) Subtitle() string {
 	if w.Provider == "" {
 		return w.TypeLabel()
 	}
 	if w.Type == "bank" || w.Type == "broker" || w.IsCredit() {
-		return w.Provider + ", " + strings.ToLower(w.TypeLabel())
+		return w.Provider + " · " + w.TypeLabel()
 	}
 	return w.Provider
 }

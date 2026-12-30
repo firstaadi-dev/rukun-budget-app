@@ -1,7 +1,9 @@
 {{define "content"}}
 <form method="post" action="{{.Action}}" class="stack ledger-form"
       data-beli-form data-currency="{{.Inv.Currency}}">
-  <p class="text-muted">{{.Inv.Label}}, dalam {{.Inv.Currency}}.</p>
+  {{if .Error}}<p class="banner m-out">{{.Error}}</p>{{end}}
+
+  <p class="note">Mencatat pembelian <strong>{{.Inv.Label}}</strong>, dalam {{.Inv.Currency}}.</p>
 
   <div class="field">
     <label for="tanggal">Tanggal</label>
@@ -17,8 +19,9 @@
       <span class="affix">{{.Unit}}</span>
     </div>
     <p class="hint">Berapa {{.Unit}} yang didapat dari pembelian ini.
-      {{if eq .Inv.Kind "gold"}}Dua keping 10 gram berarti 20. {{end}}Kosongkan kalau
-      yang diketahui total dan biayanya; kuantitasnya dihitung dari harga satuan.</p>
+      {{if eq .Inv.Kind "gold"}}Dua keping 10 gram berarti 20. {{end}}Boleh
+      dikosongkan kalau yang diketahui justru total dan biayanya — kuantitasnya
+      lalu dihitung dari harga satuan.</p>
   </div>
 
   {{/* Harga satuan berdiri sebelum totalnya, mengikuti urutan orang membeli:
@@ -27,25 +30,26 @@
        atau premi cetak, tergantung apa yang sedang dicatat. */}}
   <div class="field">
     <label for="harga">Harga per {{.Unit}}
-      {{if .Form.harga_asal}}<span class="hint">{{.Form.harga_asal}}</span>{{end}}</label>
+      {{if .Form.harga_asal}}<span class="text-muted small">· {{.Form.harga_asal}}</span>{{end}}</label>
     <div class="input-affix">
       <span class="affix">{{symbol .Inv.Currency}}</span>
       <input class="input" id="harga" name="harga" inputmode="decimal"
              pattern="[0-9.,]*" title="Hanya angka, titik, dan koma"
              value="{{.Form.harga}}" data-beli-harga>
     </div>
-    <p class="hint">{{if .Form.harga}}Terisi harga sekarang. Ganti kalau belinya di harga lain.{{else}}Harga waktu membeli, bukan harga sekarang.{{end}}</p>
+    <p class="hint">{{if .Form.harga}}Terisi harga yang berlaku sekarang — ganti kalau
+      pembelianmu di harga lain.{{else}}Harga waktu membeli, bukan harga sekarang.{{end}}</p>
   </div>
 
   <div class="field">
-    <label for="total">Total dibayar</label>
+    <label for="total">Total Dibayar</label>
     <div class="input-affix">
       <span class="affix">{{symbol .Inv.Currency}}</span>
       <input class="input" id="total" name="total" required inputmode="decimal"
              pattern="-?[0-9.,]*" title="Hanya angka, titik, dan koma" value="{{.Form.total}}"
              data-beli-total>
     </div>
-    <p class="hint">Sudah termasuk biaya.</p>
+    <p class="hint">Seluruh yang keluar, biaya sudah termasuk di dalamnya.</p>
   </div>
 
   <div class="field">
@@ -56,18 +60,19 @@
              pattern="-?[0-9.,]*" title="Hanya angka, titik, dan koma" value="{{.Form.biaya}}"
              data-beli-biaya>
     </div>
-    <p class="hint">Komisi broker, spread, atau premi cetak. Terhitung sendiri dari selisih
-      total dan harga; kalau diisi sendiri, kuantitasnya yang menyesuaikan. Tulis
-      <strong>0</strong> kalau memang tidak ada biaya.</p>
+    <p class="hint">Selisih total dibayar dengan kuantitas dikali harga satuan — komisi
+      broker, spread, atau premi cetak. Terhitung sendiri, tapi boleh diisi sendiri;
+      kuantitasnya yang lalu menyesuaikan. Tulis <strong>0</strong> kalau memang tidak
+      ada biaya — itu berbeda dari membiarkannya kosong.</p>
   </div>
 
   <div class="field">
-    <label for="dompet">Dibayar dari</label>
+    <label for="dompet">Dibayar Dari</label>
     <select class="input" id="dompet" name="dompet">
       <option value="0">Tanpa dompet</option>
       {{range $.Wallets}}
         <option value="{{.ID}}" {{if eq $.Form.dompet (printf "%d" .ID)}}selected{{end}}>
-          {{.Name}} ({{.Subtitle}})
+          {{.Name}} · {{.Subtitle}}
         </option>
       {{end}}
     </select>
@@ -75,8 +80,10 @@
          dibutuhkan: emas yang dibeli bertahun-tahun sebelum aplikasi ini dipakai
          tetap perlu tercatat, dan memaksanya menunjuk sebuah dompet akan
          mengurangi saldo hari ini karena uang yang keluar jauh di masa lalu. */}}
-    <p class="hint">Hanya dompet {{.Inv.Currency}} yang bisa dipilih. Untuk pembelian lama yang uangnya
-      sudah keluar sebelum dompet ini ada, pilih "Tanpa dompet"; saldonya tidak berubah.</p>
+    <p class="hint">Hanya dompet ber-{{.Inv.Currency}} yang bisa dipilih; saldonya akan
+      berkurang sebesar total di atas. Pilih <em>Tanpa dompet</em> untuk mencatat
+      pembelian lama yang uangnya sudah keluar sebelum dompet ini ada — kepemilikannya
+      tercatat, saldo tidak tersentuh.</p>
   </div>
 
   <div class="field">
@@ -84,6 +91,6 @@
     <input class="input" id="catatan" name="catatan" value="{{.Form.catatan}}" placeholder="Opsional">
   </div>
 
-  <button type="submit" class="btn btn-primary btn-block">Simpan pembelian</button>
+  <button type="submit" class="btn btn-primary btn-block">Simpan Pembelian</button>
 </form>
 {{end}}

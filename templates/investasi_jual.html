@@ -1,6 +1,6 @@
 {{define "content"}}
 <form method="post" action="/investasi/{{.Inv.ID}}/jual" class="stack ledger-form">
-  <p class="text-muted">{{.Inv.Label}}, dimiliki {{.Qty}} {{.Inv.Unit}}.
+  <p class="note">Menjual {{.Inv.Label}}. Dimiliki {{.Qty}} {{.Inv.Unit}}.
     Untung/rugi dihitung dari harga pokok rata-rata tertimbang.</p>
   <div class="field">
     <label for="tanggal">Tanggal</label>
@@ -21,7 +21,7 @@
     <select class="input" id="dompet" name="dompet" required>
       <option value="">Pilih dompet</option>
       {{range .Wallets}}
-        <option value="{{.ID}}" {{if eq $.Form.dompet (printf "%d" .ID)}}selected{{end}}>{{.Name}} ({{.Currency}})</option>
+        <option value="{{.ID}}" {{if eq $.Form.dompet (printf "%d" .ID)}}selected{{end}}>{{.Name}} · {{.Currency}}</option>
       {{end}}
     </select>
     {{if not .Wallets}}<p class="hint">Belum ada dompet {{.Inv.Currency}} yang bisa menerima penjualan.
@@ -31,6 +31,6 @@
     <label for="catatan">Catatan</label>
     <input class="input" id="catatan" name="catatan" value="{{.Form.catatan}}">
   </div>
-  <button type="submit" class="btn btn-primary btn-block" {{if not .Wallets}}disabled{{end}}>Simpan penjualan</button>
+  <button type="submit" class="btn btn-primary btn-block" {{if not .Wallets}}disabled{{end}}>Simpan Penjualan</button>
 </form>
 {{end}}

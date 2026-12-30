@@ -305,7 +305,7 @@ func TestInvestCari(t *testing.T) {
 	if got[0].Simbol != got[0].Nama {
 		t.Errorf("simbol %q ≠ nama %q", got[0].Simbol, got[0].Nama)
 	}
-	if !strings.Contains(got[0].Info, ", NAB ") {
+	if !strings.Contains(got[0].Info, "NAB") {
 		t.Errorf("info %q tidak menyebut NAB-nya", got[0].Info)
 	}
 

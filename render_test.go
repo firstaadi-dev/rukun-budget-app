@@ -50,7 +50,7 @@ func TestPagesRender(t *testing.T) {
 	}
 	lotEmas := Tx{
 		ID: 9, Kind: "invest_buy", Date: today.AddDate(0, -4, 0), WalletCur: "IDR",
-		AmountMinor: 1_200_000_000, InvestmentID: 1, InvestmentName: "Antam 10 gram",
+		AmountMinor: 1_200_000_000, InvestmentID: 1, InvestmentName: "Antam · 10 gram",
 		QtyE8: 20 * qtyScale, CreatedBy: "Ayah", CreatedAt: today,
 	}
 	invs := []Investment{
@@ -80,8 +80,7 @@ func TestPagesRender(t *testing.T) {
 				{Kind: "expense", Category: "Sekolah", Currency: "USD", Minor: 20000},
 				{Kind: "income", Category: "Gaji", Currency: "IDR", Minor: 1_500_000_000},
 			}, rates, "IDR", "Agustus 2026"),
-			"CurrentPeriod": bacaPeriode("", "", "", today),
-		}, "Transaksi terbaru"},
+		}, "Dompet utama"},
 
 		// Dashboard yang sedang membawa peringatan tagihan. Dipisah jadi kasus
 		// sendiri karena bagian itu hanya muncul saat ada yang perlu dikerjakan,
@@ -90,7 +89,6 @@ func TestPagesRender(t *testing.T) {
 			"Title": "Dashboard", "Nav": "dashboard", "Today": tanggalPanjang(today),
 			"Summary":   summarize(wallets, rates, "IDR"),
 			"Perhatian": perhatian([]CardView{kartuTempo(5, "Kartu Kredit BCA", -2, 200_000_000, 0, today)}),
-			"Breakdown": breakdown(nil, rates, "IDR", "Agustus 2026"),
 		}, "Tagihan telat 2 hari"},
 
 		{"dompet.html", map[string]any{
@@ -112,7 +110,7 @@ func TestPagesRender(t *testing.T) {
 			"Title": "Dompet Baru", "Nav": "dompet", "Back": "/dompet", "Action": "/dompet/baru",
 			"Form": form, "Types": walletTypes, "ProvidersJSON": jsonAttr(walletProviders),
 			"Currencies": Currencies,
-		}, "Simpan dompet"},
+		}, "Simpan Dompet"},
 
 		{"transaksi.html", map[string]any{
 			"Title": "Transaksi", "Nav": "transaksi", "Filter": "",
@@ -159,7 +157,7 @@ func TestPagesRender(t *testing.T) {
 			"Title": "Investasi", "Nav": "investasi",
 			"Groups": groupInvests(invViews), "Summary": summarizeInvests(invViews, rates, "IDR"),
 			"Kinds": investKinds, "HargaError": false,
-		}, "Ambil ulang harga"},
+		}, "Ambil Ulang Harga"},
 
 		// Sumber harga sedang bermasalah: sebabnya ikut tampil apa adanya, supaya
 		// yang membukanya tahu apakah ini soal menunggu atau soal kode yang salah.
@@ -204,10 +202,10 @@ func TestPagesRender(t *testing.T) {
 		}, "dicocokkan dari nama yang sama"},
 
 		{"investasi_detail.html", map[string]any{
-			"Title": "Antam 10 gram", "Nav": "investasi", "Back": "/investasi",
+			"Title": "Antam · 10 gram", "Nav": "investasi", "Back": "/investasi",
 			"Inv": invViews[0], "Lots": viewLots([]Tx{lotEmas}, emas),
 			"HargaForm": map[string]string{"harga": "2.000.000", "tanggal": "2026-08-07"},
-		}, "Riwayat investasi"},
+		}, "Riwayat Investasi"},
 
 		{"investasi_jual.html", map[string]any{
 			"Title": "Catat Penjualan", "Nav": "investasi", "Back": "/investasi/1",
@@ -236,7 +234,7 @@ func TestPagesRender(t *testing.T) {
 			"Action": "/transaksi/baru?jenis=income", "Kind": "income", "KindLabel": "Pemasukan",
 			"Form": map[string]string{"tanggal": "2026-08-07"}, "Wallets": viewWallets(wallets),
 			"RecentCategories": []string{"Bunga"}, "User": User{ID: 1, Name: "Ayah", IsPersonal: true},
-		}, "Misal: bunga tabungan"},
+		}, "Siap dicatat"},
 
 		// Mengubah satu angsuran: kolom jumlah bulan sudah tidak ada lagi, tapi
 		// centang edit massal dan hapus seluruh rangkaian muncul.
@@ -264,7 +262,7 @@ func TestPagesRender(t *testing.T) {
 			"Action": "/transaksi/baru?jenis=transfer", "Kind": "transfer", "KindLabel": "Transfer",
 			"Form": form, "Wallets": viewWallets(wallets),
 			"RatesJSON": jsonAttr(ratesForJS(nil, rates)), "Base": "IDR",
-		}, "Biaya admin"},
+		}, "Biaya Admin"},
 
 		{"detail.html", map[string]any{
 			"Title": "Detail Transaksi", "Nav": "transaksi", "Back": "/transaksi",
@@ -286,7 +284,7 @@ func TestPagesRender(t *testing.T) {
 			"Action": "/kategori/1/ubah", "ID": int64(1),
 			"Form":  map[string]string{"jenis": "expense", "nama": "Belanja"},
 			"Kinds": []struct{ Value, Label string }{{"expense", "Pengeluaran"}, {"income", "Pemasukan"}},
-		}, "Simpan kategori"},
+		}, "Simpan Kategori"},
 
 		{"hutang.html", map[string]any{
 			"Title": "Hutang & Piutang", "Nav": "hutang",
@@ -295,7 +293,7 @@ func TestPagesRender(t *testing.T) {
 					{Currency: "IDR", HutangMinor: 500_000_000, PiutangMinor: 200_000_000}}},
 				{ID: 2, Name: "Sudah Lunas"},
 			}, rates, "IDR"),
-		}, "Selisih bersih"},
+		}, "Selisih Bersih"},
 
 		{"pihak.html", map[string]any{
 			"Title": "Pak Budi", "Nav": "hutang", "Back": "/hutang",
@@ -305,7 +303,7 @@ func TestPagesRender(t *testing.T) {
 				ID: 20, Kind: "debt_in", Date: today, WalletID: 2, WalletName: "Rekening Utama",
 				WalletCur: "IDR", AmountMinor: 500_000_000, PartyID: 1, PartyName: "Pak Budi",
 			}}, today)),
-		}, "Bayar hutang"},
+		}, "Bayar Hutang"},
 
 		{"hutang_form.html", map[string]any{
 			"Title": "Catat Hutang", "Nav": "hutang", "Back": "/hutang",
@@ -322,7 +320,7 @@ func TestPagesRender(t *testing.T) {
 				Saldo: []PartyBalance{{Currency: "IDR", HutangMinor: 300_000_000}}}),
 			"Form":    map[string]string{"arah": "hutang", "tanggal": "2026-08-07", "mata_uang": "IDR", "nominal": "3.000.000"},
 			"Wallets": viewWallets(wallets), "Currencies": Currencies,
-		}, "Catat pembayaran"},
+		}, "Catat Pembayaran"},
 
 		// Dilihat sebagai kepala keluarga: hanya dia yang melihat tombol
 		// pencabutan akses, jadi hanya dari sudut ini blok itu ikut terender.
@@ -335,7 +333,7 @@ func TestPagesRender(t *testing.T) {
 				{User: User{ID: 3, Name: "Anak Sulung", Disabled: true}, CreatedAt: today},
 			},
 			"Sukses": pesanSukses["nonaktif"],
-		}, "Cabut akses"},
+		}, "Cabut Akses"},
 
 		{"anggaran.html", map[string]any{
 			"Nav": "anggaran", "Period": "Agustus 2026", "Base": "IDR",
@@ -362,8 +360,8 @@ func TestPagesRender(t *testing.T) {
 				{Kind: "income", Category: "Gaji", Currency: "IDR", Minor: 1_500_000_000},
 			}, rates, "IDR", "Agustus 2026"),
 			"Budgets": []BudgetRow{{Name: "Belanja", Limit: "Rp1.000.000", Used: "Rp450.000", Percent: 45}},
-		}, "Arus kas per minggu"},
-		{"lainnya.html", map[string]any{"Nav": "lainnya"}, "Target tabungan"},
+		}, "Tren Arus Kas Mingguan"},
+		{"lainnya.html", map[string]any{"Nav": "lainnya"}, "Dompet &amp; Rekening"},
 		{"masuk.html", map[string]any{"NoChrome": true,
 			"Form": map[string]string{"Email": "ayah@example.com"}}, "Email"},
 		{"daftar.html", map[string]any{"NoChrome": true,

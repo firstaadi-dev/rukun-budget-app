@@ -1,0 +1,27 @@
+.entry-category{gap:10px}
+.entry-category .sec-head{margin-bottom:2px}
+.entry-category-more{margin-top:4px}
+.entry-category-more>summary,.entry-options>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:10px 12px;border:1px solid #dce7e3;border-radius:12px;background:#fff;color:#005454;font-size:13px;font-weight:600;cursor:pointer;list-style:none}
+.entry-category-more>summary::-webkit-details-marker,.entry-options>summary::-webkit-details-marker{display:none}
+.entry-category-more>summary::after,.entry-options>summary::after{content:"+";font-size:18px;line-height:1}
+.entry-category-more[open]>summary::after,.entry-options[open]>summary::after{content:"−"}
+.entry-category-search{display:block;margin:10px 0}
+.entry-category-search .input{min-height:44px}
+.entry-category-more .category-tiles{margin-top:8px}
+.entry-category-more .category-tiles .tag span:last-child{min-width:0;overflow-wrap:anywhere;text-align:center}
+.entry-options{margin-top:2px}
+.entry-options>summary>span{margin-left:auto;color:#596765;font-size:11px;font-weight:400}
+.entry-options-content{display:flex;flex-direction:column;gap:12px;padding-top:12px}
+.entry-options .installment-pill{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:8px 12px;border:1px solid #dce7e3;border-radius:12px;background:#fff;color:#253b37;font-size:12px;cursor:pointer}
+.entry-options .installment-pill .switch{margin-left:auto}
+.entry-options .expense-context{margin:0}
+.entry-options .entry-receipt{display:grid;grid-template-columns:20px 1fr;align-items:center;gap:2px 10px;padding:12px;border:1px solid #dce7e3;border-radius:12px;background:#fff;cursor:pointer}
+.entry-options .entry-receipt>.ic{grid-row:span 2;color:#005454}
+.entry-options .entry-receipt>span{font-size:12px;font-weight:600}
+.entry-options .entry-receipt>span.small{font-weight:400}
+.entry-options .entry-receipt:focus-within{outline:2px solid #005454;outline-offset:2px}
+.entry-options .expense-recorder{margin-top:2px}
+.entry-options .date-time-card{min-height:44px}
+.entry-form-error{margin:0}
+.entry-category [data-category-option][hidden]{display:none}
+@media(max-width:379px){.entry-options>summary{align-items:flex-start}.entry-options>summary>span{max-width:45%;text-align:right}}

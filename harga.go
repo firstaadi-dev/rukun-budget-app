@@ -701,7 +701,7 @@ func (s *hargaSource) cariSimbol(ctx context.Context, q string, batas int) ([]Co
 			continue
 		}
 		out = append(out, Cocok{Simbol: q.Symbol, Nama: strings.Join(strings.Fields(nama), " "),
-			Info: q.QuoteType + ", " + q.Exchange})
+			Info: q.QuoteType + " · " + q.Exchange})
 	}
 	return out, nil
 }

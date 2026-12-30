@@ -101,7 +101,7 @@ func TestDebtCardsKeepNegativeBalances(t *testing.T) {
 		t.Fatal(err)
 	}
 	html := output.String()
-	for _, want := range []string{"lebih bayar", cards[0].Remaining, `data-filter-value="piutang"`, `href="/hutang/pihak/1"`, "Hutang saya (2)", "Piutang saya (2)"} {
+	for _, want := range []string{"Lebih bayar", cards[0].Remaining, `data-filter-value="piutang"`, `href="/hutang/pihak/1"`, "Semua (5)", "Orang Berhutang (2)"} {
 		if !strings.Contains(html, want) {
 			t.Errorf("halaman tidak memuat %q", want)
 		}
@@ -134,7 +134,7 @@ func TestSettledPartyVisibility(t *testing.T) {
 		t.Fatal(err)
 	}
 	html := out.String()
-	for _, want := range []string{`data-filter-value="lunas"`, "Lunas (1)", `action="/hutang/pihak/1/sembunyikan"`, "Disembunyikan <span>1 pihak</span>", `action="/hutang/pihak/2/tampilkan"`, "Tampilkan lagi"} {
+	for _, want := range []string{`data-filter-value="lunas"`, "Lunas (1)", `action="/hutang/pihak/1/sembunyikan"`, "Sembunyikan dari daftar", "Pihak disembunyikan (1)", `action="/hutang/pihak/2/tampilkan"`, "Tampilkan kembali"} {
 		if !strings.Contains(html, want) {
 			t.Errorf("halaman tidak memuat %q", want)
 		}

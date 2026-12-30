@@ -17,10 +17,10 @@ import (
 
 var kindLabel = map[string]string{
 	"expense": "Pengeluaran", "income": "Pemasukan", "transfer": "Transfer",
-	"debt_in": "Hutang", "debt_pay": "Bayar hutang",
-	"loan_out": "Piutang", "loan_in": "Terima piutang",
-	"invest_buy":  "Beli investasi",
-	"invest_sell": "Jual investasi",
+	"debt_in": "Hutang", "debt_pay": "Bayar Hutang",
+	"loan_out": "Piutang", "loan_in": "Terima Piutang",
+	"invest_buy":  "Beli Investasi",
+	"invest_sell": "Jual Investasi",
 }
 
 var txFilters = []struct{ Value, Label string }{
@@ -245,7 +245,7 @@ func (a *App) txDetail(w http.ResponseWriter, r *http.Request) {
 		back = "/"
 	}
 	data := map[string]any{
-		"Title": "Detail transaksi", "Nav": "transaksi", "Back": back, "AfterEdit": afterEdit,
+		"Title": "Detail Transaksi", "Nav": "transaksi", "Back": back, "AfterEdit": afterEdit,
 		"Tx": v, "KindLabel": kindLabel[t.Kind],
 		"Waktu":       tanggalPendek(t.Date) + ", " + t.CreatedAt.In(a.loc).Format("15:04"),
 		"InvestTrade": t.Kind == "invest_buy" || t.Kind == "invest_sell",
@@ -384,7 +384,7 @@ func (a *App) renderTxForm(w http.ResponseWriter, r *http.Request, kind string, 
 	}
 
 	action := "/transaksi/baru?jenis=" + kind
-	title := "Catat " + strings.ToLower(kindLabel[kind])
+	title := "Catat " + kindLabel[kind]
 	if id == 0 && f["kembali"] != "" {
 		action += "&kembali=" + url.QueryEscape(f["kembali"])
 	}
@@ -392,11 +392,11 @@ func (a *App) renderTxForm(w http.ResponseWriter, r *http.Request, kind string, 
 		action += "&sheet=1"
 	}
 	if kind == "transfer" {
-		title = "Transfer antar dompet"
+		title = "Transfer Antar Dompet"
 	}
 	if id != 0 {
 		action = "/transaksi/" + strconv.FormatInt(id, 10) + "/ubah"
-		title = "Ubah " + strings.ToLower(kindLabel[kind])
+		title = "Ubah " + kindLabel[kind]
 		// Transaksi lama di dompet nonaktif: dompetnya tetap ditawarkan supaya
 		// menyimpan perubahan tidak diam-diam memindahkannya ke dompet lain.
 		for _, key := range []string{"dompet", "ke_dompet"} {

@@ -62,10 +62,10 @@ func (a *App) categoryForm(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) renderCategoryForm(w http.ResponseWriter, r *http.Request, id int64, f map[string]string, errMsg string) {
-	action, title := "/kategori/baru", "Kategori baru"
+	action, title := "/kategori/baru", "Kategori Baru"
 	if id != 0 {
 		action = "/kategori/" + strconv.FormatInt(id, 10) + "/ubah"
-		title = "Ubah kategori"
+		title = "Ubah Kategori"
 	}
 	back := "/kategori"
 	if id == 0 {

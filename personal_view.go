@@ -81,12 +81,12 @@ func spendingComparison(current, previous []CategorySpend, rates map[string]Rate
 	}
 	delta := now.TotalOutMinor - before.TotalOutMinor
 	if delta == 0 {
-		return fmt.Sprintf("Sama dengan %d hari awal periode lalu.", days)
+		return fmt.Sprintf("Pengeluaran %d hari awal periode ini sama dengan periode lalu. Berdasarkan transaksi tercatat.", days)
 	}
 	direction := "lebih tinggi"
 	if delta < 0 {
 		direction = "lebih rendah"
 		delta = -delta
 	}
-	return fmt.Sprintf("%s %s dibanding %d hari awal periode lalu.", FormatAverage(delta, base), direction, days)
+	return fmt.Sprintf("Pengeluaran %s %s dibanding %d hari awal periode lalu. Berdasarkan transaksi tercatat.", Format(delta, base), direction, days)
 }

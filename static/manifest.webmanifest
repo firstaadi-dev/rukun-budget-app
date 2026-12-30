@@ -1,13 +1,13 @@
 {
-  "name": "Rukun",
+  "name": "Rukun — Keuangan Keluarga",
   "short_name": "Rukun",
-  "description": "Catatan uang pribadi dan keluarga.",
+  "description": "Pencatatan keuangan keluarga secara kolaboratif.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#ffffff",
-  "theme_color": "#ffffff",
+  "background_color": "#f9f9f6",
+  "theme_color": "#f9f9f6",
   "lang": "id",
   "icons": [
     { "src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },

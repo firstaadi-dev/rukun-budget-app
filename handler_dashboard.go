@@ -18,9 +18,7 @@ func (a *App) dashboard(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	// Cicilan dan transaksi berulang sudah punya baris bertanggal bulan-bulan
-	// mendatang. Tanpa batas ini merekalah yang memenuhi "Transaksi terbaru".
-	txs, err := a.store.Transactions(ctx, family(r), TxFilter{Limit: 8, To: a.today().AddDate(0, 0, 1)})
+	txs, err := a.store.Transactions(ctx, family(r), TxFilter{Limit: 5})
 	if err != nil {
 		a.fail(w, r, err)
 		return
